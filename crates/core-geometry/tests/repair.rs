@@ -186,3 +186,10 @@ fn a_mobius_strip_has_no_patch_to_close_it() {
         "filling never removes a face of its own"
     );
 }
+
+#[test]
+fn points_too_far_out_to_count_their_cells_are_kept() {
+    let far = Vec3::new(1e30, -1e30, 1e30);
+    let mesh = Mesh::new(vec![Vec3::ZERO, Vec3::X, far], vec![[0, 1, 2]]);
+    assert_eq!(weld(&mesh, DEFAULT_WELD_TOLERANCE).mesh, mesh);
+}

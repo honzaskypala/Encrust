@@ -193,12 +193,12 @@ fn probe_cells(v: Vec3, cell: Scalar) -> [[i64; 3]; 8] {
     let mut cells = [[0i64; 3]; 8];
     for (corner, out) in cells.iter_mut().enumerate() {
         for axis in 0..3 {
-            out[axis] = home[axis]
-                + if corner >> axis & 1 == 1 {
-                    step[axis]
-                } else {
-                    0
-                };
+            // A coordinate past what an `i64` counts has its cell at the end of the range.
+            if corner >> axis & 1 == 1 {
+                out[axis] = home[axis].saturating_add(step[axis]);
+            } else {
+                out[axis] = home[axis];
+            }
         }
     }
     cells
