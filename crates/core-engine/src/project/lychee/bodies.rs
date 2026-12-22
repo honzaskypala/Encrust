@@ -1,0 +1,223 @@
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+use std::io::{Cursor, Read, Seek};
+use std::path::Path;
+use std::sync::Arc;
+
+use core_geometry::{
+    Bvh, DEFAULT_WELD_TOLERANCE, Mat3, MendMethod, MendSettings, Mesh, Transform, Vec3, diagnose,
+    mend, orient_outward, placed_aabb, remove_duplicate_faces, signed_volume, weld,
+};
+use core_mesh_io::{ModelFile, loader_for_extension};
+use core_volume::{Cancel, HollowSettings, Hollowed, Shell, hollow_at_scale, walled_by};
+use rayon::prelude::*;
+use scene_lychee::{End, Model, Scene};
+
+use super::super::{Beside, ProjectError, Summary};
+use super::blockers::blockers;
+
+/// One mesh of a scene ready to stand, which every copy of its model shares.
+pub(super) struct Body {
+    pub source: Arc<Mesh>,
+    pub summary: Summary,
+    /// The cavity as Lychee built it, wound inwards, where the scene keeps one.
+    cavity: Option<Mesh>,
+}
+
+/// What tells the bodies of a scene apart: the name of the mesh, and what a scene without meshes
+/// says of the model it is read into, its size and whether it is mended.
+pub(super) type Key<'a> = (&'a str, Option<[u32; 3]>, bool);
+
+pub(super) fn key(model: &Model) -> Key<'_> {
+    let size = model.size.map(|size| size.to_array().map(f32::to_bits));
+    (model.mesh.as_str(), size, model.mended)
+}
+
+/// The bodies of `models`, one the scene only names a file of taken from `beside` it.
+pub(super) fn bodies<'a, R: Read + Seek>(
+    scene: &mut Scene<R>,
+    models: &'a [Model],
+    beside: Beside<'_>,
+) -> Result<HashMap<Key<'a>, Body>, ProjectError> {
+    let mut found = HashMap::new();
+    for model in models {
+        if let Entry::Vacant(place) = found.entry(key(model)) {
+            let kept = scene.mesh(model)?;
+            // Lychee mends a file as it opens it, and keeps the mesh it mended.
+            let mended = kept.is_none() && model.mended;
+            let mesh = kept.map_or_else(|| from_file(model, beside), Ok)?;
+            place.insert((mesh, mended, scene.cavity(model)?));
+        }
+    }
+    Ok((found.into_par_iter())
+        .map(|(name, (mesh, mended, cavity))| (name, Body::of(&mesh, mended, cavity)))
+        .collect())
+}
+
+/// How far the size of a file may be off what the scene says and be the same model, mm.
+const SAME_SIZE_MM: f32 = 0.05;
+
+/// How near its model a contact is to be held by it, mm.
+const HELD_MM: f32 = 0.5;
+
+/// The model's own file, centred on its bounding box as a scene counts from there.
+fn from_file(model: &Model, beside: Beside<'_>) -> Result<Mesh, ProjectError> {
+    let file = (model.file.as_deref()).ok_or_else(|| ProjectError::ModelNotKept {
+        model: model.name.clone(),
+    })?;
+    let bytes = beside(file).ok_or_else(|| ProjectError::ModelNotBeside {
+        model: model.name.clone(),
+        file: file.to_owned(),
+    })?;
+    let path = Path::new(file);
+    let extension = path.extension().unwrap_or_default().to_string_lossy();
+    let loaded = loader_for_extension(&extension)?.read(ModelFile {
+        path,
+        source: &mut Cursor::new(bytes),
+        beside: &|_| None,
+    })?;
+    let mut mesh = loaded.mesh;
+    let bounds = placed_aabb(&mesh, Transform::default());
+    let bounds = bounds.filter(|bounds| {
+        (model.size).is_none_or(|size| (bounds.maxs - bounds.mins).distance(size) < SAME_SIZE_MM)
+    });
+    let other = || ProjectError::OtherModel {
+        model: model.name.clone(),
+        file: file.to_owned(),
+    };
+    let bounds = bounds.ok_or_else(other)?;
+    let middle = (bounds.mins + bounds.maxs) / 2.0;
+    for vertex in &mut mesh.vertices {
+        *vertex -= middle;
+    }
+    if !meets_supports(&mesh, model) {
+        return Err(other());
+    }
+    Ok(mesh)
+}
+
+/// Whether most contacts of `model` lie on `mesh`: on a file turned, mirrored or carved anew they
+/// do not, whatever its size.
+fn meets_supports(mesh: &Mesh, model: &Model) -> bool {
+    let bvh = Bvh::build(mesh);
+    // A prop between two walls may stand in the cavity, which the file knows nothing of.
+    let (held, loose): (Vec<Vec3>, Vec<Vec3>) = (model.supports.iter())
+        .filter(|support| !matches!(support.lower, End::Model { .. }))
+        .filter_map(|support| match support.upper {
+            End::Model { at, .. } => Some(at),
+            _ => None,
+        })
+        .partition(|at| bvh.closest_within(*at, HELD_MM).is_some());
+    held.len() >= loose.len()
+}
+
+impl Body {
+    /// `mesh` readied as an imported model is, its holes closed too where it is to be `mended`.
+    fn of(mesh: &Mesh, mended: bool, cavity: Option<Mesh>) -> Self {
+        let mut welded = weld(mesh, DEFAULT_WELD_TOLERANCE);
+        let doubled = remove_duplicate_faces(&mut welded.mesh);
+        if mended {
+            mend(
+                &mut welded.mesh,
+                MendMethod::Repair,
+                MendSettings::default(),
+            );
+        }
+        let orientation = orient_outward(&mut welded.mesh);
+        let summary = Summary {
+            vertices_merged: welded.vertices_merged,
+            faces_removed: doubled.len(),
+            orientation,
+            diagnostics: diagnose(&welded.mesh),
+        };
+        Self {
+            source: Arc::new(welded.mesh),
+            summary,
+            cavity: cavity.map(|cavity| wound_inwards(&cavity)),
+        }
+    }
+
+    /// The shell of `model` standing at `transform`: with the cavity Lychee built, or with one
+    /// hollowed to the wall the scene asks for. `None` where that wall leaves no room.
+    fn shell(&self, model: &Model, transform: Transform) -> Result<Option<Shell>, ProjectError> {
+        let wall_mm = model.hollowing.wall_mm;
+        let settings = HollowSettings {
+            thickness_mm: wall_mm,
+            infill: None,
+            blockers: walled_by(&blockers(model, transform), wall_mm).collect(),
+            ..HollowSettings::default()
+        };
+        let shape = transform.unturned();
+        let hollowed = if let Some(cavity) = &self.cavity {
+            self.with_cavity(cavity, &settings, shape)
+        } else {
+            let bvh = Bvh::build(&self.source);
+            hollow_at_scale(&self.source, &bvh, &settings, shape, Cancel::never()).map_err(
+                |source| ProjectError::NotHollowed {
+                    model: model.name.clone(),
+                    source,
+                },
+            )?
+        };
+        Ok((!hollowed.cavity.is_empty()).then(|| hollowed.into_shell(shape, settings)))
+    }
+
+    fn with_cavity(&self, cavity: &Mesh, settings: &HollowSettings, shape: Mat3) -> Hollowed {
+        let mut mesh = Mesh::clone(&self.source);
+        mesh.append(cavity);
+        let volume_scale = shape.determinant().abs();
+        let area_mm2 = self.source.surface_area() * volume_scale.powf(2.0 / 3.0);
+        Hollowed {
+            cavity: self.source.faces.len()..mesh.faces.len(),
+            mesh,
+            cavity_mm3: signed_volume(cavity).abs() * volume_scale,
+            voxel_mm: settings.voxel_mm(area_mm2),
+            coarsened: false,
+        }
+    }
+}
+
+fn wound_inwards(cavity: &Mesh) -> Mesh {
+    let mut cavity = weld(cavity, DEFAULT_WELD_TOLERANCE).mesh;
+    if signed_volume(&cavity) > 0.0 {
+        for face in &mut cavity.faces {
+            face.swap(1, 2);
+        }
+    }
+    cavity
+}
+
+/// The shell of each of `models` where it stands, built once for all copies of one size kept solid
+/// in the same places.
+pub(super) fn shells(
+    models: &[Model],
+    transforms: &[Transform],
+    bodies: &HashMap<Key<'_>, Body>,
+) -> Result<Vec<Option<Shell>>, ProjectError> {
+    let mut built: HashMap<(Key<'_>, Vec<u32>), Option<Shell>> = HashMap::new();
+    (models.iter().zip(transforms))
+        .map(|(model, transform)| {
+            let body = bodies.get(&key(model));
+            let Some(body) = body.filter(|_| model.hollowing.enabled) else {
+                return Ok(None);
+            };
+            let kept = (model.blockers.iter())
+                .flat_map(|blocker| blocker.matrix.to_cols_array().into_iter())
+                .chain(
+                    model
+                        .blockers
+                        .iter()
+                        .map(|blocker| f32::from(blocker.shape as u8)),
+                );
+            let asked = (model.scale.to_array().into_iter())
+                .chain([model.hollowing.wall_mm])
+                .chain(kept)
+                .map(f32::to_bits)
+                .collect();
+            match built.entry((key(model), asked)) {
+                Entry::Occupied(shell) => Ok(shell.get().clone()),
+                Entry::Vacant(place) => Ok(place.insert(body.shell(model, *transform)?).clone()),
+            }
+        })
+        .collect()
+}

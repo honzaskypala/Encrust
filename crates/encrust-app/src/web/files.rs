@@ -12,7 +12,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{Blob, FileList, HtmlInputElement};
 
-use crate::files::{Arrived, SIBLINGS, Wanted, together};
+use crate::files::{Arrived, MESHES, SIBLINGS, Wanted, together};
 use crate::i18n::tr;
 use crate::job::{Outcome, Progress, SliceRequest, run_into};
 use crate::web::opfs;
@@ -128,10 +128,16 @@ fn open_input(wanted: Wanted) -> Result<(), JsValue> {
     Ok(())
 }
 
-/// What the dialog lets through: a model's own extensions and those of its siblings.
+/// What the dialog lets through: a model's own extensions and those of its siblings, and the
+/// meshes a scene names beside a project.
 fn accept(wanted: Wanted) -> String {
     let siblings: &[&str] = if wanted.takes_several() {
         &SIBLINGS
+    } else {
+        &[]
+    };
+    let meshes: &[&str] = if wanted == Wanted::Project {
+        &MESHES
     } else {
         &[]
     };
@@ -139,6 +145,7 @@ fn accept(wanted: Wanted) -> String {
         .extensions()
         .iter()
         .chain(siblings)
+        .chain(meshes)
         .map(|extension| format!(".{extension}"))
         .collect::<Vec<_>>()
         .join(",")

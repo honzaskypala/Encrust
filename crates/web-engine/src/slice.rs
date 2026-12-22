@@ -37,7 +37,9 @@ pub fn slice_project(
     created_unix_s: u64,
 ) -> Result<Sliced, WebError> {
     let machine = Machine::from_toml(profiles.printer, profiles.resin)?;
-    let project = read_from(Cursor::new(project))?;
+    let mut project = read_from(Cursor::new(project))?;
+    let volume = machine.printer.build_volume;
+    project.stand_on([volume.x, volume.y]);
     let plate = open_plate(
         &project,
         &machine,

@@ -72,6 +72,7 @@ pub(super) fn project(objects: usize) -> Project {
             })
             .collect(),
         preview: Some(b"a picture of the plate".to_vec()),
+        from_middle: false,
     }
 }
 

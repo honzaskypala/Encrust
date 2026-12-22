@@ -53,8 +53,8 @@ pub struct SliceCommand {
 /// What goes on the plate: models, or one file that describes a whole plate.
 #[derive(clap::Args, Debug)]
 pub struct PlateArgs {
-    /// Meshes to slice together (`.stl`, `.obj`, `.3mf`), or one plate file (`.toml`) or
-    /// project (`.encrust`).
+    /// Meshes to slice together (`.stl`, `.obj`, `.3mf`), or one plate file (`.toml`),
+    /// project (`.encrust`) or Lychee scene (`.lys`, `.lyt`).
     #[arg(required = true, value_name = "INPUT")]
     pub inputs: Vec<PathBuf>,
 

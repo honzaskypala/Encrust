@@ -101,7 +101,7 @@ pub struct Landing {
 
 impl Landing {
     /// A landing on the part at `base`, which needs no foot.
-    pub(crate) fn on_part(base: Vec3) -> Self {
+    pub fn on_part(base: Vec3) -> Self {
         Self {
             base,
             on_model: true,

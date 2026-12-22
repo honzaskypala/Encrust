@@ -1,0 +1,451 @@
+use core_geometry::{Vec3, signed_volume};
+use core_supports::{Profiles, SupportTree, standing_on};
+use scene_lychee::End;
+
+use super::super::{OPENS, load};
+use super::*;
+
+const SCENE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../scene-lychee/tests/fixtures/cube.lys"
+);
+
+/// The fixture: a hollow cube of 10 mm turned 90 degrees, its underside at 6 mm.
+fn opened() -> Project {
+    let mut project = load(std::path::Path::new(SCENE)).expect("the fixture opens as a project");
+    project.stand_on([80.0, 60.0]);
+    project
+}
+
+fn on_plate_of_80_by_60(model: &Model, scene: &Scene<std::fs::File>, mesh: &Mesh) -> Transform {
+    let mut transform = placement(model, scene.plates().get(model.plate), mesh);
+    transform.translation += Vec3::new(40.0, 30.0, 0.0);
+    transform
+}
+
+fn near(a: Vec3, b: Vec3) -> bool {
+    a.distance(b) < 1e-3
+}
+
+/// The joints of `tree` on the plate, bottom up from what it stands on.
+fn on_plate(project: &Project, tree: &SupportTree) -> (Vec3, Vec<Vec3>) {
+    let placed = tree.moved(project.manifest.objects[0].transform.to_matrix());
+    let joints = placed.nodes().iter().map(|node| node.position).collect();
+    (placed.landing().base, joints)
+}
+
+#[test]
+fn a_model_stands_as_far_from_the_middle_of_its_plate_as_in_lychee() {
+    let project = opened();
+    let object = &project.manifest.objects[0];
+    let bounds = placed_aabb(&project.models[0].source, object.transform).expect("a cube");
+    // 10 mm right of the middle of a plate of 80 by 60 mm.
+    assert!(near(bounds.mins, Vec3::new(45.0, 25.0, 6.0)), "{bounds:?}");
+    assert!(near(bounds.maxs, Vec3::new(55.0, 35.0, 16.0)), "{bounds:?}");
+    assert_eq!((object.plate, project.manifest.plates.len()), (1, 2));
+}
+
+#[test]
+fn a_trunk_and_the_branch_on_it_are_one_tree_standing_where_they_stood() {
+    let project = opened();
+    let trees = &project.manifest.objects[0].supports.frozen;
+    assert_eq!(
+        trees.len(),
+        2,
+        "two trunks, the brace between them left out"
+    );
+    assert_eq!(trees[0].tip_count(), 2);
+    let named: Vec<usize> = trees[0].points().collect();
+    assert_ne!(named[0], named[1], "a drag finds its tip by this");
+    assert_eq!(trees[1].tip_count(), 1);
+
+    // The foot at (3, 0) before the turn about z is at (0, 3) after it.
+    let (base, joints) = on_plate(&project, &trees[0]);
+    assert!(near(base, Vec3::new(50.0, 33.0, 0.0)), "{base}");
+    for joint in [
+        Vec3::new(50.0, 33.0, 2.0),
+        Vec3::new(50.0, 33.0, 4.0),
+        Vec3::new(50.0, 33.0, 6.0),
+        Vec3::new(49.0, 33.0, 2.0),
+        Vec3::new(47.0, 33.0, 4.0),
+        Vec3::new(47.0, 33.0, 6.0),
+    ] {
+        assert!(
+            joints.iter().any(|at| near(*at, joint)),
+            "no joint at {joint} among {joints:?}"
+        );
+    }
+}
+
+/// Bracing ends at a trunk's lowest branch, which would leave a tall one free to sway.
+#[test]
+fn a_branch_low_on_a_tall_trunk_stands_on_it_so_the_trunk_is_braced_to_its_top() {
+    let mut scene = Scene::open(std::fs::File::open(SCENE).expect("it is there")).expect("opens");
+    let mut model = scene.models()[0].clone();
+    let mesh = (scene.mesh(&model).expect("it reads")).expect("the cube");
+    model.position.z += 20.0;
+    let End::Plate { column_mm, .. } = &mut model.supports[0].lower else {
+        panic!("the first support is a trunk");
+    };
+    *column_mm += 20.0;
+    let End::Support { at, .. } = &mut model.supports[3].lower else {
+        panic!("the fourth stands on it");
+    };
+    at.z -= 12.0;
+    let transform = on_plate_of_80_by_60(&model, &scene, &mesh);
+    let groups = Groups::of(model.supports.iter());
+    let stood = stand(&model, transform, Raft::default(), &groups);
+
+    let placed: Vec<SupportTree> = (stood.trees.iter())
+        .map(|tree| tree.moved(transform.to_matrix()))
+        .collect();
+    let top = placed[0].root().position;
+    assert!(
+        near(top, Vec3::new(50.0, 33.0, 24.0)),
+        "the trunk's top, not {top}"
+    );
+    let seat = placed[1].landing();
+    assert!(
+        seat.on_support && near(seat.base, Vec3::new(50.0, 33.0, 10.0)),
+        "{seat:?}"
+    );
+    let table: Vec<_> = groups
+        .table()
+        .into_iter()
+        .map(|group| group.profile)
+        .collect();
+    let profiles = Profiles::new(&table).expect("the profiles hold");
+    assert_eq!(
+        standing_on(&placed, 0, profiles),
+        [1],
+        "it goes where the trunk is carried"
+    );
+}
+
+#[test]
+fn a_buttress_stands_where_it_stood_though_it_holds_no_tip() {
+    let mut scene = Scene::open(std::fs::File::open(SCENE).expect("it is there")).expect("opens");
+    let mut model = scene.models()[0].clone();
+    let mesh = (scene.mesh(&model).expect("it reads")).expect("the cube");
+    let buttress = (model.supports.iter_mut())
+        .find(|support| !matches!(support.upper, End::Model { .. }))
+        .expect("the brace between the trunks");
+    let End::Support { at: held, .. } = buttress.upper else {
+        panic!("it ends on a trunk");
+    };
+    buttress.lower = End::Plate {
+        at: Vec3::new(3.0, -5.0, 0.0),
+        column_mm: 1.5,
+    };
+    let transform = on_plate_of_80_by_60(&model, &scene, &mesh);
+
+    let stood = stand(
+        &model,
+        transform,
+        Raft::default(),
+        &Groups::of(model.supports.iter()),
+    );
+
+    assert_eq!((stood.trees.len(), stood.left_out), (3, 0));
+    let buttress = (stood.trees.iter())
+        .find(|tree| tree.tip_count() == 0)
+        .expect("the buttress")
+        .moved(transform.to_matrix());
+    let (foot, column) = (buttress.landing().base, buttress.root().position);
+    assert!(near(foot, Vec3::new(55.0, 33.0, 0.0)), "{foot}");
+    assert!(near(column, Vec3::new(55.0, 33.0, 1.5)), "{column}");
+    let held = transform.to_matrix().transform_point3(held);
+    let top = buttress.nodes().last().expect("its joints").position;
+    assert!(near(top, held), "{top} rather than {held}");
+}
+
+#[test]
+fn a_support_too_low_for_a_trunk_is_left_to_grow_again() {
+    let mut scene = Scene::open(std::fs::File::open(SCENE).expect("it is there")).expect("opens");
+    let mut model = scene.models()[0].clone();
+    let mesh = (scene.mesh(&model).expect("it reads")).expect("the cube");
+    // The contacts under the cube come to 0.5 mm, inside its raft of 0.7 mm.
+    model.position.z = 0.5;
+    let transform = placement(&model, None, &mesh);
+    let groups = Groups::of(model.supports.iter());
+
+    let stood = stand(&model, transform, raft(&model.raft), &groups);
+
+    assert!(stood.trees.is_empty(), "no trunk runs up from the raft");
+    assert_eq!((stood.points.len(), stood.left_out), (4, 1));
+}
+
+#[test]
+fn every_group_of_a_scene_is_a_profile_encrust_takes() {
+    let scene = Scene::open(std::fs::File::open(SCENE).expect("it is there")).expect("opens");
+    let supports = &scene.models()[0].supports;
+    // As drawn, and with every size at nought, which a scene may hold and a profile may not.
+    let none = scene_lychee::Support {
+        contact_diameter_mm: 0.0,
+        contact_depth_mm: 0.0,
+        head_mm: 0.0,
+        pillar_diameter_mm: 0.0,
+        foot_diameter_mm: 0.0,
+        foot_thickness_mm: 0.0,
+        ..supports[0]
+    };
+    for group in Groups::of(supports.iter().chain([&none])).table() {
+        let path = std::path::Path::new(&group.name);
+        let text = group.profile.to_toml_string(path).expect("it writes");
+        printer_profiles::SupportProfile::from_toml_str(&text, path).expect("it is valid");
+    }
+}
+
+#[test]
+fn a_support_whose_host_is_gone_is_left_to_grow_again() {
+    let project = opened();
+    let points = &project.manifest.objects[0].supports.points;
+    assert_eq!(points.len(), 1);
+    assert!(near(points[0].contact, Vec3::new(-3.0, -3.0, -5.0)));
+}
+
+#[test]
+fn a_cavity_is_kept_as_lychee_built_it() {
+    let project = opened();
+    let built = (project.manifest.objects[0].hollow.built.as_ref()).expect("it is hollow");
+    assert_eq!(built.cavity_faces, 12..24);
+    assert!((built.cavity_mm3 - 216.0).abs() < 1e-2, "6 mm cubed");
+    assert!((built.wall.thickness_mm - 2.0).abs() < 1e-6);
+    let shell = project.models[0].shell.as_ref().expect("its mesh");
+    assert!((signed_volume(shell) - 784.0).abs() < 1e-2, "1000 less 216");
+}
+
+#[test]
+fn a_scene_brings_its_groups_raft_and_holes_and_no_plugs() {
+    let project = opened();
+    let manifest = &project.manifest;
+    let group = &manifest.supports.groups[0].profile;
+    assert!((group.tip.contact_diameter_mm - 0.3).abs() < 1e-6);
+    assert!((group.top.length_mm - 2.0).abs() < 1e-6);
+    assert!(group.bracing.enabled && !group.bracing.buttress.enabled);
+    assert!((group.bracing.diameter_mm - 0.8).abs() < 1e-6);
+    let raft = manifest.objects[0].own_raft.expect("a raft of its own");
+    assert!(raft.enabled && (raft.thickness_mm - 0.7).abs() < 1e-6);
+    assert_eq!(manifest.objects[0].hollow.drains.len(), 1);
+    assert!(!manifest.drain.plugs);
+}
+
+/// Two copies at half size of a cube of 10 mm, open at the top, which the scene only names.
+#[test]
+fn a_model_named_by_its_file_is_read_mended_and_hollowed() {
+    let mut project = load(std::path::Path::new(
+        &SCENE.replace("cube.lys", "named.lyt"),
+    ))
+    .expect("its model lies beside it");
+    project.stand_on([80.0, 60.0]);
+    let [first, second, made] = &project.models[..] else {
+        panic!("three models, not {}", project.models.len());
+    };
+    assert!(std::sync::Arc::ptr_eq(&first.source, &second.source));
+    assert!(
+        (signed_volume(&first.source) - 1000.0).abs() < 1e-2,
+        "closed"
+    );
+
+    let object = &project.manifest.objects[0];
+    let bounds = placed_aabb(&first.source, object.transform).expect("a cube");
+    // In the middle of a plate of 80 by 60 mm, 5 mm wide.
+    assert!(near(bounds.mins, Vec3::new(37.5, 27.5, 4.0)), "{bounds:?}");
+    let (_, joints) = on_plate(&project, &object.supports.frozen[0]);
+    let tip = Vec3::new(41.5, 30.0, 4.0);
+    assert!(joints.iter().any(|at| near(*at, tip)), "{joints:?}");
+
+    let built = object.hollow.built.as_ref().expect("it is hollowed");
+    let asked = object.own_hollow.as_ref().expect("numbers of its own");
+    assert!(
+        (asked.thickness_mm - 1.0).abs() < 1e-6,
+        "not the 2 mm of a new plate"
+    );
+    // Within a wall of 1 mm lies a cube of 3 mm, whose edges the lattice rounds off.
+    assert!(
+        (18.0..=27.0).contains(&built.cavity_mm3),
+        "a cavity of {} mm3",
+        built.cavity_mm3
+    );
+    // 2 mm across a side on the plate is 4 mm in the model, and that over its corners.
+    let across = object.hollow.drains[0].diameter_mm;
+    assert!(
+        (across - 4.0 * std::f32::consts::SQRT_2).abs() < 1e-4,
+        "{across}"
+    );
+
+    // A ball of 3 mm in radius at half size takes 1.5 mm of the second cavity.
+    let kept = &project.manifest.objects[1].hollow;
+    let kept_mm3 = kept.built.as_ref().expect("it is hollowed").cavity_mm3;
+    assert_eq!(kept.blockers.len(), 1);
+    assert!(
+        built.cavity_mm3 - kept_mm3 > 8.0,
+        "a blocker leaves {kept_mm3} mm3"
+    );
+
+    let bounds = placed_aabb(&made.source, project.manifest.objects[2].transform).expect("a box");
+    let size = bounds.maxs - bounds.mins;
+    assert!(near(size, Vec3::new(10.0, 5.0, 2.0)), "{size:?}");
+}
+
+#[test]
+fn a_mini_support_runs_straight_between_its_ends() {
+    let mut scene = Scene::open(std::fs::File::open(SCENE).expect("it is there")).expect("opens");
+    let mut model = scene.models()[0].clone();
+    let mesh = (scene.mesh(&model).expect("it reads")).expect("the cube");
+    let transform = on_plate_of_80_by_60(&model, &scene, &mesh);
+    // The branch on the first trunk, whose ends face down and sideways.
+    model.supports[3].mini = true;
+    let groups = Groups::of(model.supports.iter());
+    let stood = stand(&model, transform, Raft::default(), &groups);
+    let placed = stood.trees[0].moved(transform.to_matrix());
+    let (low, tip) = (Vec3::new(50.0, 33.0, 2.0), Vec3::new(47.0, 33.0, 6.0));
+    let along = (tip - low).normalize();
+    let bends = (placed.nodes().iter().map(|node| node.position))
+        .filter(|at| at.x < 49.9)
+        .inspect(|at| {
+            let off = (*at - low).cross(along).length();
+            assert!(off < 1e-3, "{at} is {off} mm off the line");
+        });
+    assert_eq!(bends.count(), 3, "two bends and the contact");
+}
+
+#[test]
+fn a_shape_raft_is_a_slab_and_a_net_of_lines_joins_the_feet() {
+    let style = |style: &str| {
+        raft(&scene_lychee::Raft {
+            enabled: true,
+            thickness_mm: 1.0,
+            style: style.to_owned(),
+        })
+        .style
+    };
+    assert_eq!(style("vectorielWall"), RaftStyle::Skates);
+    assert_eq!(style("triangle"), RaftStyle::Connected);
+}
+
+/// A text is drawn by Lychee, so a scene without meshes says nothing of its shape.
+#[test]
+fn a_model_with_neither_mesh_nor_file_is_refused() {
+    let file = std::fs::File::open(SCENE.replace("cube.lys", "named.lyt")).expect("the fixture");
+    let mut scene = Scene::open(file).expect("opens");
+    let mut text = scene.models()[2].clone();
+    text.is_box = false;
+    let refused = bodies(&mut scene, &[text], &|_| None).map(|_| ());
+    assert!(
+        matches!(refused, Err(ProjectError::ModelNotKept { .. })),
+        "{refused:?}"
+    );
+}
+#[test]
+fn a_model_that_is_not_beside_its_scene_is_asked_for_by_name() {
+    let bytes = std::fs::read(SCENE.replace("cube.lys", "named.lyt")).expect("the fixture");
+    let refused = super::super::read_from(std::io::Cursor::new(&bytes[..]));
+    assert!(
+        matches!(&refused, Err(ProjectError::ModelNotBeside { file, .. }) if file == "open-cube.obj"),
+        "{:?}",
+        refused.err()
+    );
+    let with = |file: &'static [u8]| {
+        super::super::read_with(std::io::Cursor::new(&bytes[..]), &|_| Some(file.to_vec()))
+    };
+    let garbled = with(b"f 1 2 3");
+    assert!(
+        matches!(garbled, Err(ProjectError::Model(_))),
+        "no vertices"
+    );
+    let other = with(b"v 0 0 0\nv 9 0 0\nv 0 9 9\nf 1 2 3\n");
+    assert!(
+        matches!(other, Err(ProjectError::OtherModel { .. })),
+        "9 mm is not the 10 mm the scene was made with"
+    );
+    // As large as the cube, but 3.5 mm from the contact on its underside.
+    let slanted = with(b"v 0 0 10\nv 10 0 10\nv 0 10 0\nf 1 2 3\n");
+    assert!(
+        matches!(slanted, Err(ProjectError::OtherModel { .. })),
+        "no support meets it"
+    );
+}
+
+#[test]
+fn boxes_under_one_name_keep_their_own_sizes() {
+    let file = std::fs::File::open(SCENE.replace("cube.lys", "named.lyt")).expect("the fixture");
+    let mut scene = Scene::open(file).expect("opens");
+    let small = scene.models()[2].clone();
+    let mut large = small.clone();
+    large.size = Some(Vec3::splat(20.0));
+    let models = [small, large];
+    let bodies = bodies(&mut scene, &models, &|_| None).expect("a box needs no file");
+    let volume = |model| signed_volume(&bodies[&key(model)].source);
+    assert!((volume(&models[0]) - 1000.0).abs() < 1e-2, "10 mm cubed");
+    assert!((volume(&models[1]) - 8000.0).abs() < 1e-1, "20 mm cubed");
+}
+
+#[test]
+fn props_inside_the_cavity_do_not_speak_against_the_file() {
+    let file = std::fs::File::open(SCENE.replace("cube.lys", "named.lyt")).expect("the fixture");
+    let cube = std::fs::read(SCENE.replace("cube.lys", "open-cube.obj")).expect("its model");
+    let mut scene = Scene::open(file).expect("opens");
+    let mut model = scene.models()[0].clone();
+    let inside = End::Model {
+        at: Vec3::ZERO,
+        normal: Vec3::Z,
+        head_mm: 1.0,
+    };
+    let mut prop = model.supports[0];
+    (prop.upper, prop.lower) = (inside, inside);
+    model.supports.extend([prop; 3]);
+    let models = [model];
+    assert!(bodies(&mut scene, &models, &|_| Some(cube.clone())).is_ok());
+}
+
+#[test]
+fn a_wall_that_cannot_be_built_is_refused() {
+    let scene = std::fs::File::open(SCENE.replace("cube.lys", "named.lyt")).expect("the fixture");
+    let cube = std::fs::read(SCENE.replace("cube.lys", "open-cube.obj")).expect("its model");
+    let mut scene = Scene::open(scene).expect("opens");
+    let mut models = scene.models()[..1].to_vec();
+    models[0].hollowing.wall_mm = 0.0;
+    let bodies = bodies(&mut scene, &models, &|_| Some(cube.clone())).expect("the cube reads");
+    let refused = shells(&models, &[Transform::default()], &bodies);
+    assert!(matches!(refused, Err(ProjectError::NotHollowed { .. })));
+}
+
+#[test]
+fn a_scene_saved_as_a_project_comes_back_the_same() {
+    let was = opened();
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    super::super::write_to(&mut bytes, &was).expect("it writes in memory");
+    bytes.set_position(0);
+    let back = super::super::read_from(bytes).expect("it reads back");
+    assert_eq!(
+        back.manifest.objects[0].supports.frozen,
+        was.manifest.objects[0].supports.frozen
+    );
+    assert_eq!(back.models[0].source, was.models[0].source);
+}
+
+#[test]
+fn a_project_is_not_written_over_a_scene() {
+    let path = std::env::temp_dir().join("encrust-lychee-on-disk.lys");
+    std::fs::copy(SCENE, &path).expect("the temporary directory is writable");
+
+    let refused = super::super::save(&path, &opened());
+
+    assert!(matches!(refused, Err(ProjectError::SceneOnDisk { .. })));
+    let kept = std::fs::read(&path).expect("it is still there");
+    assert_eq!(kept, std::fs::read(SCENE).expect("the fixture reads"));
+    std::fs::remove_file(&path).expect("the copy was ours");
+}
+
+#[test]
+fn a_protected_scene_is_refused_by_the_project_reader() {
+    let refused = load(std::path::Path::new(&SCENE.replace("cube", "protected")));
+    assert!(matches!(
+        refused,
+        Err(ProjectError::Lychee(
+            scene_lychee::LycheeError::Protected { .. }
+        ))
+    ));
+    assert!(OPENS.contains(&"lys"));
+}

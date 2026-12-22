@@ -248,6 +248,60 @@ fn a_project_slices_as_the_window_saved_it() {
     assert_eq!(report["models"][0]["input"].as_str(), Some("cube"));
 }
 
+/// The fixture is a 10 mm cube hollowed by a 6 mm one, on two trunks of 1 mm: 784 mm3 less
+/// what the hole takes, and the supports and their raft over it.
+#[test]
+fn a_lychee_scene_opens_as_a_project() {
+    let scene =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../scene-lychee/tests/fixtures/cube.lys");
+    let resin = test_resin();
+    let output = estimate(&[
+        scene.to_str().unwrap(),
+        "--plate",
+        "2",
+        "--printer",
+        "elegoo-mars-4-ultra",
+        "--material",
+        resin.to_str().unwrap(),
+        "--json",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+
+    let report = json(&output);
+    assert_eq!(report["models"][0]["input"].as_str(), Some("cube"));
+    let supports = &report["models"][0]["supports"];
+    assert_eq!(
+        (&supports["contacts"], &supports["no_room_for"]),
+        (&serde_json::json!(4), &serde_json::json!(0))
+    );
+    let resin = (report["print"]["resin_mm3"].as_f64()).expect("it was cut");
+    assert!((784.0..1200.0).contains(&resin), "resin {resin}");
+}
+
+#[test]
+fn a_lychee_scene_takes_its_resin_from_the_printer_named_alone() {
+    let dir = output_file("lychee-resin-on-profiles");
+    let _ = std::fs::remove_dir_all(&dir);
+    resin_set_up_on(&dir, "grey", "elegoo-mars-4-ultra");
+    let scene =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../scene-lychee/tests/fixtures/cube.lys");
+    let scene = scene.to_str().unwrap();
+
+    let output = encrust_with_profiles(
+        &dir,
+        &[
+            "estimate",
+            scene,
+            "--plate",
+            "2",
+            "--printer",
+            "elegoo-mars-4-ultra",
+        ],
+    );
+
+    assert!(output.status.success(), "{}", stderr(&output));
+}
+
 /// The fixture was saved before a project named its printer by id alone (ADR 0261), and
 /// carried one with none: there is nothing here to slice it on.
 #[test]

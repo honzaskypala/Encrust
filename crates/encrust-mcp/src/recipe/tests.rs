@@ -39,6 +39,12 @@ fn a_job_with_no_machine_is_checked_on_the_standard_one_but_a_project_on_its_own
         String::new(),
     );
 
+    let scene = Recipe {
+        model: PathBuf::from("/plates/a.LYS"),
+        ..project.clone()
+    };
+
+    assert!(scene.is_project(), "a Lychee scene opens as a project");
     assert_eq!(
         unnamed.flags()[1..3],
         ["--standard-machine", "--center"],

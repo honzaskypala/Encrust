@@ -1,0 +1,163 @@
+//! A Lychee Slicer scene taken as a project (ADR 0512); what is read, and in what space, is in
+//! `docs/formats/lychee.md`.
+
+mod blockers;
+mod bodies;
+mod drains;
+mod groups;
+mod trees;
+
+use std::io::{Read, Seek};
+use std::sync::Arc;
+
+use core_geometry::{Mesh, Quat, Region, Scalar, Transform, Vec3, placed_aabb};
+use core_volume::Shell;
+use printer_profiles::{Raft, RaftStyle};
+use rayon::prelude::*;
+use scene_lychee::{Model, Plate, Scene};
+
+use self::blockers::blockers;
+use self::bodies::{Body, bodies, key, shells};
+use self::drains::drains;
+use self::groups::Groups;
+use self::trees::{Stood, stand};
+use super::{
+    Beside, BuiltCavity, HollowState, Manifest, ModelMeshes, ObjectHollowState, ObjectId,
+    ObjectState, ObjectSupportState, PlateEntry, Project, ProjectError, assign_ids,
+};
+
+/// Reads the scene in `source`: its models, cavities, holes and supports where they stood, a model
+/// it only names the file of from `beside` it. Lychee's braces are left out for Encrust's own.
+pub(super) fn read<R: Read + Seek>(source: R, beside: Beside<'_>) -> Result<Project, ProjectError> {
+    let mut scene = Scene::open(source)?;
+    let models = scene.models().to_vec();
+    let plates = scene.plates().to_vec();
+    let bodies = bodies(&mut scene, &models, beside)?;
+    let transforms: Vec<Transform> = (models.par_iter())
+        .map(|model| placement(model, plates.get(model.plate), &bodies[&key(model)].source))
+        .collect();
+    let shells = shells(&models, &transforms, &bodies)?;
+
+    let groups = Groups::of(models.iter().flat_map(|model| &model.supports));
+    let (mut objects, meshes): (Vec<_>, Vec<_>) = (models.par_iter().zip(transforms).zip(shells))
+        .map(|((model, transform), shell)| {
+            object(model, transform, (&bodies[&key(model)], shell), &groups)
+        })
+        .unzip();
+    assign_ids(&mut objects);
+
+    let mut manifest = Manifest::new(None, None);
+    manifest.plates = (1..=plates.len().max(1))
+        .map(|number| PlateEntry::on(format!("Plate {number}"), None, None))
+        .collect();
+    manifest.supports.groups = groups.table();
+    manifest.supports.raft = objects.first().and_then(|object| object.own_raft);
+    // The holes came without plugs, and laying some would put models on the plate.
+    manifest.drain.plugs = false;
+    manifest.objects = objects;
+    Ok(Project {
+        manifest,
+        models: meshes,
+        preview: scene.preview(),
+        from_middle: true,
+    })
+}
+
+fn object(
+    model: &Model,
+    transform: Transform,
+    (body, shell): (&Body, Option<Shell>),
+    groups: &Groups,
+) -> (ObjectState, ModelMeshes) {
+    let raft = raft(&model.raft);
+    let Stood {
+        trees,
+        points,
+        left_out,
+    } = stand(model, transform, raft, groups);
+    tracing::info!(
+        model = model.name,
+        supports = trees.len(),
+        grown_again = points.len(),
+        braces_left_out = left_out,
+        "read from a Lychee scene"
+    );
+
+    let state = ObjectState {
+        id: ObjectId::UNSET,
+        name: model.name.clone(),
+        roles: Vec::new(),
+        plate: model.plate as u32,
+        transform,
+        visible: model.visible,
+        summary: body.summary.clone(),
+        supports: ObjectSupportState {
+            points,
+            frozen: trees,
+            ..ObjectSupportState::default()
+        },
+        hollow: ObjectHollowState {
+            blockers: blockers(model, transform),
+            drains: drains(&model.holes, &body.source, transform),
+            built: shell.as_ref().map(BuiltCavity::of),
+            ..ObjectHollowState::default()
+        },
+        // Hollowing it again has to ask for the wall it came with.
+        own_hollow: shell.as_ref().map(|_| HollowState {
+            thickness_mm: model.hollowing.wall_mm,
+            ..HollowState::default()
+        }),
+        own_drain: None,
+        own_supports: Vec::new(),
+        own_raft: Some(raft),
+        plug_of: None,
+        plugs_laid: None,
+        relief_painted: Region::default(),
+        shown_painted: Region::default(),
+        lift_mm: None,
+    };
+    let meshes = ModelMeshes {
+        source: Arc::clone(&body.source),
+        shell: shell.map(|shell| shell.mesh),
+        drilled: None,
+    };
+    (state, meshes)
+}
+
+/// Where `model` stands about the middle of its plate.
+fn placement(model: &Model, plate: Option<&Plate>, mesh: &Mesh) -> Transform {
+    let turn = model.rotation_deg.map(Scalar::to_radians);
+    let rotation = Quat::from_rotation_z(turn.z)
+        * Quat::from_rotation_y(turn.y)
+        * Quat::from_rotation_x(turn.x);
+    let turned = Transform::from_scale_rotation_translation(model.scale, rotation, Vec3::ZERO);
+    let lowest = placed_aabb(mesh, turned).map_or(0.0, |bounds| bounds.mins.z);
+    let middle = plate.map_or(Vec3::ZERO, |plate| plate.middle);
+    let at = model.position - middle.with_z(0.0);
+    Transform {
+        translation: at - Vec3::Z * lowest,
+        ..turned
+    }
+}
+
+/// Lychee's "Shape" rafts are a slab under the whole model, and its "Line triangle" a net of strips
+/// between the feet, as any other it has is taken.
+fn raft(raft: &scene_lychee::Raft) -> Raft {
+    let default = Raft::default();
+    Raft {
+        enabled: raft.enabled,
+        style: match raft.style.as_str() {
+            "vectoriel" | "vectorielWall" => RaftStyle::Skates,
+            _ => RaftStyle::Connected,
+        },
+        thickness_mm: if raft.thickness_mm > 0.0 {
+            raft.thickness_mm
+        } else {
+            default.thickness_mm
+        },
+        ..default
+    }
+}
+
+#[cfg(test)]
+mod tests;

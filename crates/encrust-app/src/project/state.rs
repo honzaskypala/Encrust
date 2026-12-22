@@ -111,6 +111,7 @@ fn project_of(
         manifest,
         models,
         preview: None,
+        from_middle: false,
     }
 }
 

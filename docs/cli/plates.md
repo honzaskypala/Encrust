@@ -112,6 +112,16 @@ encrust estimate plate.encrust --plate 2 --printer elegoo-mars-3-pro --resin my-
 encrust estimate plate.encrust --plate 2 --machine-on-every-plate --project-out plate.encrust
 ```
 
+A Lychee scene (`.lys`, or a `.lyt` with its models' files beside it) is taken wherever a project
+is, and prints about the middle of the plate of the printer you name (ADR 0512); `inspect` counts
+from the middle. `--project-out` keeps it as a project and is refused over the scene itself:
+
+```sh
+encrust inspect scene.lys
+encrust estimate scene.lys --plate 2 --printer elegoo-mars-4-ultra --resin my-grey \
+  --project-out scene.encrust
+```
+
 A flag wins over the plate file or project, which wins over the profiles' own numbers.
 
 A project's support groups stay as saved; `--update-profiles` brings each up to the support

@@ -11,6 +11,13 @@ Part of [what Encrust can do](../features.md).
   cavities and drain holes already cut, so nothing is recalculated. A project whose holes
   were last changed on the command line, or saved by a version before this, cuts them again
   once on opening.
+- Open a **Lychee Slicer scene** (`.lys`, `.lyt`) you saved or were given: every plate, with each
+  model as far from the middle of your printer's plate as it stood from the middle of its own, its
+  cavity and holes, and its supports, which you can edit as any others. Lychee's braces are replaced
+  by Encrust's own, and your printer and resin stay as chosen. It opens as an unsaved project, so
+  Save asks for a name and the scene is never written over. A `.lyt` keeps no models: put their
+  files next to it, or in a browser pick them together with it. Its cavities are hollowed as it
+  opens, which can take several seconds; a notice shows it and can cancel it.
 - **Double-click an `.encrust` project** to open it in Encrust: after the macOS app, the Windows
   installer or Store copy, or the `.deb` is installed. On macOS an open window takes the project,
   and a drop on the Dock icon or `open` does the same. On Windows and Linux it opens in a window of
@@ -38,6 +45,9 @@ Part of [what Encrust can do](../features.md).
 - Open other 3D formats (STEP, PLY, AMF and so on).
 - Open a 3MF whose model is not UTF-8, such as an object named in Latin-1: it is refused
   as malformed.
+- Open a Lychee scene holding a protected model of the Lychee library, or a `.lyt` whose model has
+  changed since or that holds a text. Infill, a 2D hollowing and a model set as a hole are not taken
+  over. Scenes older than Lychee 4.1 are untested.
 - Open a project saved by version 3 or older of the project format.
 - Open a project saved by Encrust 0.11 or later in Encrust 0.10 or earlier.
 

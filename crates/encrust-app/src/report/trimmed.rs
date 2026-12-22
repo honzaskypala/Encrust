@@ -7,12 +7,13 @@ use crate::tool_settings::ToolSettings;
 
 /// The crates a frame must belong to for the report to keep it; the rest are the standard
 /// library and the window's libraries, which say where a panic went, not where it came from.
-const OUR_CRATES: [&str; 6] = [
+const OUR_CRATES: [&str; 7] = [
     "encrust",
     "core_",
     "format_",
     "net_",
     "printer_",
+    "scene_",
     "web_engine",
 ];
 

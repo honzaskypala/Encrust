@@ -5,8 +5,8 @@ use core_geometry::{Bvh, Mat3, Mesh, Ray, Scalar, Transform, Vec3, cylinder};
 
 use crate::keep_solid::{first_crossed, rod_on, walled_by};
 use crate::{
-    Blocker, Channel, DrainHole, Drilled, HoleKind, HoleSize, HollowSettings, channel_under, drill,
-    hole_at, lift_for, pierce, sleeves, turn_in_model,
+    Blocker, Channel, DrainHole, Drilled, HoleKind, HoleSize, HollowSettings, Hollowed,
+    channel_under, drill, hole_at, lift_for, pierce, sleeves, turn_in_model,
 };
 
 /// How wide a point of a channel still being laid out is drawn, in millimetres.
@@ -83,6 +83,21 @@ pub struct Shell {
     /// (`Transform::unturned`).
     pub shape: Mat3,
     pub settings: HollowSettings,
+}
+
+impl Hollowed {
+    /// What the run left, as the shell of a model measured under `shape` and built to `settings`.
+    pub fn into_shell(self, shape: Mat3, settings: HollowSettings) -> Shell {
+        Shell {
+            mesh: Arc::new(self.mesh),
+            cavity: self.cavity,
+            cavity_mm3: self.cavity_mm3,
+            voxel_mm: self.voxel_mm,
+            coarsened: self.coarsened,
+            shape,
+            settings,
+        }
+    }
 }
 
 impl ModelHollow {

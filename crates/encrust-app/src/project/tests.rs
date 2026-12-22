@@ -68,6 +68,97 @@ fn opened(saved_on: &str, yours: &[&str], working_on: &str) -> Parts {
     parts
 }
 
+/// A Lychee scene of one cube on the second of two plates.
+fn lychee_scene() -> Handed {
+    Handed::Path(PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../scene-lychee/tests/fixtures/cube.lys"
+    )))
+}
+
+/// Polls the scene being read until it ends, at most 10 s.
+fn finish_reading(window: &mut Window) {
+    for _ in 0..1000 {
+        if !reading::poll(window) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("a scene of one cube reads well within 10 s");
+}
+
+#[test]
+fn a_lychee_scene_opens_unsaved_so_that_saving_never_writes_over_it() {
+    let mut parts = Parts::of(Doc::default(), Tool::Supports);
+    let mut window = parts.window();
+
+    crate::app::open_by_what_it_is(&mut window, lychee_scene());
+    assert_eq!(
+        window.doc.project.reading().as_deref(),
+        Some("cube.lys"),
+        "its card names the file"
+    );
+    assert!(
+        !crate::panels::still_starting(&mut window),
+        "the start page gives way to it"
+    );
+    finish_reading(&mut window);
+
+    assert_eq!(window.doc.project.reading(), None, "the card goes");
+    assert_eq!(window.doc.scene.plates().len(), 2);
+    let cube = window.doc.scene.objects()[0].transform.translation;
+    let expected = window.doc.plate.center() + Vec3::X * 10.0;
+    assert!(
+        cube.truncate().distance(expected.truncate()) < 1e-3,
+        "{cube} is not 10 mm right of the middle, {expected}"
+    );
+    assert_eq!(window.doc.project.path, None, "Save has to ask where");
+    assert!(is_dirty(&window), "closing has to ask first");
+}
+
+#[test]
+fn a_scene_read_over_a_plate_worked_on_meanwhile_asks_first() {
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+    mark_saved(&mut window);
+    open(&mut window, &lychee_scene());
+    window.doc.scene = scene_of_boxes(&[(Vec3::ZERO, Vec3::ONE), (Vec3::ONE, Vec3::ONE)]);
+
+    finish_reading(&mut window);
+
+    assert_eq!(window.doc.scene.objects().len(), 2, "nothing thrown away");
+    assert!(matches!(window.doc.project.asking, Some(Asking::Open(_))));
+}
+
+#[test]
+fn a_cancelled_scene_leaves_the_plate_as_it_is() {
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+    mark_saved(&mut window);
+    open(&mut window, &lychee_scene());
+
+    window.doc.project.stop_reading();
+
+    assert!(!reading::poll(&mut window));
+    assert!(!is_dirty(&window), "the box is still there");
+}
+
+#[test]
+fn a_scene_that_will_not_read_says_so_and_leaves_the_plate() {
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+    mark_saved(&mut window);
+    open(
+        &mut window,
+        &Handed::bytes("no.lys", Arc::from(&b"no scene"[..])),
+    );
+
+    finish_reading(&mut window);
+
+    assert!(window.machine.status.is_error());
+    assert!(!is_dirty(&window), "the box is still there");
+}
+
 fn plate_of(id: &str) -> BuildPlate {
     let catalogue = Catalogue::bundled().expect("the shipped profiles read");
     BuildPlate::from_profile(&catalogue.printer(id).expect("ships").profile)

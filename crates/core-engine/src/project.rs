@@ -9,6 +9,7 @@ mod drilled;
 mod header;
 mod ids;
 mod link;
+mod lychee;
 mod made_on;
 mod merge;
 mod piece;
@@ -46,6 +47,19 @@ use serde::{Deserialize, Serialize};
 
 /// What a project file is called, and what an open or save dialog filters on.
 pub const EXTENSION: &str = "encrust";
+
+/// Every extension that opens as a project; all but the first are read and never written.
+pub const OPENS: [&str; 3] = [
+    EXTENSION,
+    scene_lychee::EXTENSIONS[0],
+    scene_lychee::EXTENSIONS[1],
+];
+
+/// The bytes of a file lying next to the one being read, by its name; `None` where none does.
+pub type Beside<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
+
+/// How much of a file tells a Lychee scene from a project.
+const HEAD_BYTES: u64 = 32;
 
 const MANIFEST: &str = "project.json";
 const PREVIEW: &str = "preview.png";
@@ -156,10 +170,30 @@ pub enum ProjectError {
         path: std::path::PathBuf,
         written_by: String,
     },
+    #[error(
+        "{} is a Lychee scene, which is only read: save the project under another name",
+        path.display()
+    )]
+    SceneOnDisk { path: std::path::PathBuf },
     #[error("the project's manifest is damaged: {0}")]
     BadManifest(#[from] serde_json::Error),
     #[error("the model {name} in the project is missing or damaged")]
     BadMesh { name: String },
+    #[error(transparent)]
+    Lychee(#[from] scene_lychee::LycheeError),
+    #[error("the scene keeps no mesh of {model}, only the name of its file: put {file} beside it")]
+    ModelNotBeside { model: String, file: String },
+    #[error("the scene does not keep the shape of {model}: save it in Lychee as a .lys")]
+    ModelNotKept { model: String },
+    #[error("{file} beside the scene is not the {model} the scene was made with")]
+    OtherModel { model: String, file: String },
+    #[error(transparent)]
+    Model(#[from] core_mesh_io::MeshIoError),
+    #[error("{model} cannot be hollowed as the scene asks")]
+    NotHollowed {
+        model: String,
+        source: core_volume::VolumeError,
+    },
 }
 
 /// What the plate reduces to, for telling a saved one from an edited one.
@@ -188,6 +222,9 @@ pub struct Project {
     pub models: Vec<ModelMeshes>,
     /// The plate as a PNG, for whatever lists the file before opening it.
     pub preview: Option<Vec<u8>>,
+    /// Whether its objects stand about the middle of a plate whose size is still to come,
+    /// which [`Project::stand_on`] settles.
+    pub from_middle: bool,
 }
 
 /// The geometry one object carries: the mesh it was imported as, and the shell hollowing
@@ -560,7 +597,7 @@ pub fn write_to<W: Write + Seek>(sink: W, project: &Project) -> Result<(), Proje
 }
 
 /// Writes the project to `path`, replacing whatever was there but a project of a newer
-/// format, whose contents this build would lose.
+/// format, whose contents this build would lose, and a Lychee scene, which it cannot write.
 pub fn save(path: &Path, project: &Project) -> Result<(), ProjectError> {
     if let Some(written_by) = newer_at(path) {
         return Err(ProjectError::NewerOnDisk {
@@ -568,13 +605,38 @@ pub fn save(path: &Path, project: &Project) -> Result<(), ProjectError> {
             written_by,
         });
     }
+    let on_disk = std::fs::File::open(path).and_then(|mut file| holds_a_scene(&mut file));
+    if on_disk.unwrap_or(false) {
+        return Err(ProjectError::SceneOnDisk {
+            path: path.to_owned(),
+        });
+    }
     let file = std::fs::File::create(path)?;
     write_to(std::io::BufWriter::new(file), project)
 }
 
-/// Reads a project back from `source`. A file of a format this build cannot read is refused
-/// whole: reading as far as the manifest parses would drop what it does not have.
+/// Whether `source` holds a Lychee scene; it is read from its start and left there.
+fn holds_a_scene(source: &mut (impl Read + Seek)) -> std::io::Result<bool> {
+    let mut head = Vec::new();
+    source.by_ref().take(HEAD_BYTES).read_to_end(&mut head)?;
+    source.rewind()?;
+    Ok(scene_lychee::is_scene(&head))
+}
+
+/// Reads a project back from `source`, or takes a Lychee scene as one. A file of a format this
+/// build cannot read is refused whole: as far as the manifest parses would drop what it does not have.
 pub fn read_from<R: Read + Seek>(source: R) -> Result<Project, ProjectError> {
+    read_with(source, &|_| None)
+}
+
+/// [`read_from`] for a scene that may only name the files of its models, taken from `beside`.
+pub fn read_with<R: Read + Seek>(
+    mut source: R,
+    beside: Beside<'_>,
+) -> Result<Project, ProjectError> {
+    if holds_a_scene(&mut source)? {
+        return lychee::read(source, beside);
+    }
     let mut zip = zip::ZipArchive::new(source)
         .map_err(|error| ProjectError::NotAProject(error.to_string()))?;
 
@@ -611,13 +673,17 @@ pub fn read_from<R: Read + Seek>(source: R) -> Result<Project, ProjectError> {
         manifest,
         models,
         preview,
+        from_middle: false,
     })
 }
 
-/// Reads a project back from a file at `path`.
+/// Reads a project back from a file at `path`, what it names from the same directory.
 pub fn load(path: &Path) -> Result<Project, ProjectError> {
     let file = std::fs::File::open(path)?;
-    read_from(std::io::BufReader::new(file))
+    let directory = path.parent().unwrap_or(Path::new("."));
+    read_with(std::io::BufReader::new(file), &|name| {
+        core_mesh_io::read_beside(directory, name)
+    })
 }
 
 /// The text of `project.json` out of the archive.

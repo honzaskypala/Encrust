@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use anyhow::{Result, bail};
 use core_engine::project::{PlateEntry, Project, insert};
 
-use super::{laid_of, open};
+use super::{laid_of, open, open_on_plate};
 use crate::args::JobArgs;
 
 /// The project `--all-plates` runs over, `slice` and `estimate` alike: the one given as saved,
@@ -26,7 +26,7 @@ pub fn every_plate(inputs: &[PathBuf], (job, arrange): (&JobArgs, bool)) -> Resu
     }
     let project = match several {
         true => laid_by_machine(inputs, (job, arrange))?,
-        false => open(&inputs[0])?,
+        false => open_on_plate(&inputs[0], job)?.0,
     };
     let opened = super::updated((project, None), job)?;
     Ok(job.edits.applied(opened)?.0)
@@ -36,7 +36,6 @@ pub fn every_plate(inputs: &[PathBuf], (job, arrange): (&JobArgs, bool)) -> Resu
 /// the order their machines are first named; each spread over its printer where `arranged`.
 fn laid_by_machine(paths: &[PathBuf], (job, arrange): (&JobArgs, bool)) -> Result<Project> {
     refuse_one_machine(job)?;
-    let arranged = arrange.then_some(job);
     let mut groups: Vec<(PlateEntry, Vec<Project>)> = Vec::new();
     for path in paths {
         let project = open(path)?;
@@ -53,7 +52,7 @@ fn laid_by_machine(paths: &[PathBuf], (job, arrange): (&JobArgs, bool)) -> Resul
     let mut laid: Option<Project> = None;
     for (plate, (mut entry, projects)) in (0u32..).zip(groups) {
         entry.name = format!("Plate {}", plate + 1);
-        let mut one = laid_of(projects, arranged)?;
+        let mut one = laid_of(projects, (job, arrange))?;
         one.manifest.plates = vec![entry.clone()];
         match laid.as_mut() {
             None => laid = Some(one),

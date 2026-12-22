@@ -76,15 +76,7 @@ pub fn shell_from(
     if hollowed.cavity.is_empty() && settings.mode == HollowMode::Internal {
         return Err(NoRoom);
     }
-    Ok(Shell {
-        mesh: Arc::new(hollowed.mesh),
-        cavity: hollowed.cavity,
-        cavity_mm3: hollowed.cavity_mm3,
-        voxel_mm: hollowed.voxel_mm,
-        coarsened: hollowed.coarsened,
-        shape,
-        settings,
-    })
+    Ok(hollowed.into_shell(shape, settings))
 }
 
 /// `mesh` hollowed as `settings` ask, measured on the plate under `shape`

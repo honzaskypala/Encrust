@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
+use core_engine::project::OPENS;
 use printer_profiles::PrinterProfile;
 
 use super::Shaping;
@@ -36,14 +37,14 @@ pub(super) fn given(inputs: &[PathBuf]) -> Result<Given<'_>> {
     }
 }
 
-/// Whether `path` names a project saved by the window.
+/// Whether `path` names a project saved by the window, or another program's that opens as one.
 pub fn describes_a_project(path: &Path) -> bool {
-    extension_of(path).as_deref() == Some("encrust")
+    extension_of(path).is_some_and(|extension| OPENS.contains(&extension.as_str()))
 }
 
 /// Whether `path` names a whole plate, a plate file or a project, rather than a model.
 pub fn describes_a_plate(path: &Path) -> bool {
-    matches!(extension_of(path).as_deref(), Some("toml" | "encrust"))
+    extension_of(path).as_deref() == Some("toml") || describes_a_project(path)
 }
 
 fn extension_of(path: &Path) -> Option<String> {

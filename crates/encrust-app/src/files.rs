@@ -127,9 +127,9 @@ impl Wanted {
                 (tr!("filter-model-or-project"), &OPENABLE),
                 (tr!("filter-mesh"), &MESHES),
                 (tr!("filter-sliced"), &crate::sliced::EXTENSIONS),
-                (tr!("filter-project"), &PROJECTS),
+                (tr!("filter-project-or-scene"), &PROJECTS),
             ],
-            Self::Project => vec![(tr!("filter-project"), &PROJECTS)],
+            Self::Project => vec![(tr!("filter-project-or-scene"), &PROJECTS)],
             Self::PrinterProfile => vec![(tr!("filter-printer-profile"), &["toml"])],
             Self::ResinProfile | Self::Profile(printer_profiles::Kind::Resin) => {
                 vec![(tr!("filter-resin"), &RESIN_SOURCES)]
@@ -172,7 +172,7 @@ impl Wanted {
         allow(dead_code, reason = "only a browser picks several files for one model")
     )]
     pub fn takes_several(self) -> bool {
-        matches!(self, Self::Model | Self::ModelOrProject)
+        matches!(self, Self::Model | Self::ModelOrProject | Self::Project)
     }
 }
 
@@ -182,8 +182,9 @@ pub const MESHES: [&str; 3] = ["stl", "obj", "3mf"];
 /// The pictures a relief is pressed from: what the window can decode.
 pub const PICTURES: [&str; 5] = ["png", "jpg", "jpeg", "bmp", "tga"];
 
-/// The project file, which is the one thing the window writes and reads back whole.
-pub const PROJECTS: [&str; 1] = [core_engine::project::EXTENSION];
+/// The project file, which is the one thing the window writes and reads back whole, and the
+/// scenes of another slicer that open as one.
+pub const PROJECTS: [&str; 3] = core_engine::project::OPENS;
 
 /// What a model is read from: a mesh, or a sliced file built back into one (ADR 0294).
 pub const MODELS: [&str; MESHES.len() + crate::sliced::EXTENSIONS.len()] =
@@ -254,19 +255,23 @@ pub enum Arrived {
     Failed(String),
 }
 
+/// A scene of another slicer that keeps no meshes, only the names of their files.
+const NAMES_ITS_MODELS: [&str; 1] = ["lyt"];
+
 /// Files handed over at once, as the window opens them: each mesh with the files that
-/// sit beside it in its own folder, and anything else on its own.
+/// sit beside it in its own folder, a scene naming its models with those, and the rest alone.
 #[cfg_attr(
     not(target_arch = "wasm32"),
     allow(dead_code, reason = "only a browser hands over bytes, and only later")
 )]
 pub fn together(files: Vec<(String, Arc<[u8]>)>) -> Vec<Handed> {
     let is = |name: &str, extensions: &[&str]| has_extension(Path::new(name), extensions);
-    let (siblings, rest): (Vec<_>, Vec<_>) =
-        files.into_iter().partition(|(name, _)| is(name, &SIBLINGS));
+    let of_a_scene = files.iter().any(|(name, _)| is(name, &NAMES_ITS_MODELS));
+    let (siblings, rest): (Vec<_>, Vec<_>) = (files.into_iter())
+        .partition(|(name, _)| is(name, &SIBLINGS) || (of_a_scene && is(name, &MESHES)));
     rest.into_iter()
         .map(|(name, bytes)| Handed::Bytes {
-            beside: if is(&name, &MESHES) {
+            beside: if is(&name, &MESHES) || is(&name, &NAMES_ITS_MODELS) {
                 in_folder_of(&name, &siblings)
             } else {
                 Arc::new([])
@@ -368,7 +373,12 @@ mod tests {
         let names: Vec<String> = wanted.filters().into_iter().map(|(name, _)| name).collect();
         assert_eq!(
             names,
-            ["Model or project", "Mesh", "Sliced file", "Encrust project"]
+            [
+                "Model or project",
+                "Mesh",
+                "Sliced file",
+                "Project or Lychee scene"
+            ]
         );
     }
 
@@ -400,6 +410,15 @@ mod tests {
         let handed = Handed::bytes("cube.stl", Arc::from(&b"solid cube"[..]));
         assert_eq!(handed.path(), Path::new("cube.stl"));
         assert_eq!(handed.text().expect("bytes read"), "solid cube");
+    }
+
+    #[test]
+    fn a_scene_that_names_its_model_is_opened_with_it() {
+        let file = |name: &str| (name.to_owned(), Arc::from(name.as_bytes()));
+        let handed = together(vec![file("bust.obj"), file("bust.lyt")]);
+        assert_eq!(handed.len(), 1, "the model is not opened on its own too");
+        assert_eq!(handed[0].path(), Path::new("bust.lyt"));
+        assert_eq!(handed[0].beside("bust.obj"), Some(b"bust.obj".to_vec()));
     }
 
     #[test]

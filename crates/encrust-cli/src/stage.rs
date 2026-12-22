@@ -231,7 +231,7 @@ pub fn stage(
         Given::Project(path) => {
             project::refuse_for_projects(job)?;
             let mut cuts = joint::CutReports::default();
-            let mut opened = project::updated(project::opened(path, watch)?, job)?;
+            let mut opened = project::updated(project::opened(path, job, watch)?, job)?;
             let plate_index = match plate {
                 Some(number) => project::chosen_plate(&opened.0.manifest, number)?,
                 None => opened.0.manifest.active_plate,
@@ -254,7 +254,7 @@ pub fn stage(
                      plate; lay the projects together and save it first"
                 );
             }
-            let laid = project::laid_together(paths, arrange.then_some(job))?;
+            let laid = project::laid_together(paths, job, arrange)?;
             let laid = project::updated((laid, None), job)?;
             let (project, seed) = job.edits.applied(laid)?;
             project::stage_checked(&paths[0], (&project, &seed), None, job, watch)

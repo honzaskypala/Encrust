@@ -51,7 +51,7 @@ pub trait MeshLoader {
 ///
 /// The name comes from the model's own bytes, so an absolute path, a drive or share prefix
 /// or a `..` could otherwise read any file the user can.
-fn read_beside(directory: &Path, name: &str) -> Option<Vec<u8>> {
+pub fn read_beside(directory: &Path, name: &str) -> Option<Vec<u8>> {
     let name = Path::new(name);
     let within = name
         .components()

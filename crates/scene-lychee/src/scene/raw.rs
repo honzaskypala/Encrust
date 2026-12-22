@@ -1,0 +1,366 @@
+//! The scene as it is stored, as far as it is read.
+
+use std::collections::{BTreeMap, HashMap};
+
+use core_geometry::{Mat4, Scalar, Vec3};
+use serde::Deserialize;
+
+use super::{
+    Blocker, BlockerShape, Contents, End, Hole, Hollowing, Model, Plate, Raft, Support, in_order,
+};
+use crate::LycheeError;
+
+#[derive(Deserialize)]
+pub(super) struct Scene {
+    objects: Collection<Object>,
+    #[serde(default)]
+    supports: Collection<RawSupport>,
+    #[serde(default)]
+    holes: Collection<RawHole>,
+    #[serde(default)]
+    plates: Collection<RawPlate>,
+    #[serde(default, rename = "hollowBlockers")]
+    blockers: Collection<RawBlocker>,
+}
+
+#[derive(Deserialize)]
+struct Collection<T> {
+    present: Present<T>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Present<T> {
+    by_id: BTreeMap<String, T>,
+}
+
+impl<T> Default for Collection<T> {
+    fn default() -> Self {
+        let by_id = BTreeMap::new();
+        Self {
+            present: Present { by_id },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+struct Xyz {
+    x: Scalar,
+    y: Scalar,
+    z: Scalar,
+}
+
+impl From<Xyz> for Vec3 {
+    fn from(at: Xyz) -> Self {
+        Self::new(at.x, at.y, at.z)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Object {
+    name: String,
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    properties: Properties,
+    plate_id: Option<String>,
+    #[serde(default = "yes")]
+    visible: bool,
+    position: Xyz,
+    rotation: Xyz,
+    scale: Xyz,
+    hollowing: Option<Hollowing>,
+    foundation: Option<Raft>,
+    dimension: Option<Xyz>,
+    repair: Option<Repair>,
+    restrictions: Option<Restrictions>,
+    library: Option<Library>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[derive(Deserialize)]
+struct Properties {
+    hash: String,
+    /// The model's file as the machine that saved the scene named it, with its own separators.
+    absolute: Option<String>,
+    relative: Option<String>,
+}
+
+impl Properties {
+    fn file(&self) -> Option<String> {
+        let path = self.absolute.as_ref().or(self.relative.as_ref())?;
+        let name = path.rsplit(['/', '\\']).next()?;
+        (!name.is_empty()).then(|| name.to_owned())
+    }
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct Repair {
+    fill_holes: bool,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct Restrictions {
+    pro_slicing_only: bool,
+    #[serde(rename = "no3dExportable")]
+    no_3d_exportable: bool,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct Library {
+    lib_geo_uuid: Option<String>,
+}
+
+impl Object {
+    /// Whether it came from the vendor's library, whose terms keep its mesh in Lychee.
+    fn is_protected(&self) -> bool {
+        let restricted = (self.restrictions.as_ref())
+            .is_some_and(|terms| terms.pro_slicing_only || terms.no_3d_exportable);
+        let listed = (self.library.as_ref())
+            .and_then(|library| library.lib_geo_uuid.as_ref())
+            .is_some_and(|id| !id.is_empty());
+        restricted || listed
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawSupport {
+    object_id_tip: Option<String>,
+    object_id_base: Option<String>,
+    parent_tip_id: Option<String>,
+    parent_base_id: Option<String>,
+    is_base_tip: bool,
+    mini: Option<bool>,
+    tip: Xyz,
+    base: Xyz,
+    tip_normal: Option<Xyz>,
+    base_normal: Option<Xyz>,
+    settings: Settings,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Settings {
+    tip: Head,
+    base_tip: Option<Head>,
+    base: Foot,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Head {
+    point_diameter: Scalar,
+    diameter: Scalar,
+    length: Scalar,
+    #[serde(default)]
+    penetration: Scalar,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Foot {
+    diameter: Scalar,
+    length: Scalar,
+    #[serde(default)]
+    join_length: Scalar,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawHole {
+    object_id: Option<String>,
+    tip: Xyz,
+    tip_normal: Xyz,
+    settings: HoleSize,
+}
+
+#[derive(Deserialize)]
+struct HoleSize {
+    #[serde(rename = "type")]
+    shape: Option<String>,
+    diameter: Scalar,
+    depth: Scalar,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawBlocker {
+    object_id: Option<String>,
+    #[serde(rename = "type")]
+    shape: BlockerShape,
+    /// Column by column.
+    stl_matrix: [Scalar; 16],
+}
+
+#[derive(Deserialize)]
+struct RawPlate {
+    position: Xyz,
+}
+
+impl Scene {
+    pub(super) fn contents(self) -> Result<Contents, LycheeError> {
+        let objects = in_order(self.objects.present.by_id);
+        if let Some((_, object)) = objects.iter().find(|(_, object)| object.is_protected()) {
+            return Err(LycheeError::Protected {
+                model: object.name.clone(),
+            });
+        }
+
+        let mut supports: HashMap<String, Vec<(String, RawSupport)>> = HashMap::new();
+        for (id, support) in in_order(self.supports.present.by_id) {
+            if let Some(object) = &support.object_id_tip {
+                supports
+                    .entry(object.clone())
+                    .or_default()
+                    .push((id, support));
+            }
+        }
+        let mut holes: HashMap<String, Vec<Hole>> = HashMap::new();
+        for (_, hole) in in_order(self.holes.present.by_id) {
+            if let Some(object) = &hole.object_id {
+                holes.entry(object.clone()).or_default().push(hole.read());
+            }
+        }
+
+        let mut blockers: HashMap<String, Vec<Blocker>> = HashMap::new();
+        for (_, blocker) in in_order(self.blockers.present.by_id) {
+            if let Some(object) = &blocker.object_id {
+                (blockers.entry(object.clone()).or_default()).push(Blocker {
+                    shape: blocker.shape,
+                    matrix: Mat4::from_cols_array(&blocker.stl_matrix),
+                });
+            }
+        }
+
+        let plates = in_order(self.plates.present.by_id);
+        let models = (objects.into_iter())
+            .map(|(id, object)| {
+                let plate = (plates.iter())
+                    .position(|(plate, _)| Some(plate) == object.plate_id.as_ref())
+                    .unwrap_or(0);
+                let supports = supports.remove(&id).unwrap_or_default();
+                let holes = holes.remove(&id).unwrap_or_default();
+                Model {
+                    blockers: blockers.remove(&id).unwrap_or_default(),
+                    ..object.model(plate, holes, linked(&supports))
+                }
+            })
+            .collect();
+        let plates: Vec<Plate> = plates.into_iter().map(|(_, plate)| plate.read()).collect();
+        Ok(Contents { models, plates })
+    }
+}
+
+impl Object {
+    fn model(self, plate: usize, holes: Vec<Hole>, supports: Vec<Support>) -> Model {
+        Model {
+            name: self.name,
+            file: self.properties.file(),
+            size: self.dimension.map(Vec3::from),
+            is_box: self.kind.as_deref() == Some("cube"),
+            mended: self.repair.unwrap_or_default().fill_holes,
+            mesh: self.properties.hash,
+            plate,
+            visible: self.visible,
+            position: self.position.into(),
+            rotation_deg: self.rotation.into(),
+            scale: self.scale.into(),
+            hollowing: self.hollowing.unwrap_or_default(),
+            blockers: Vec::new(),
+            raft: self.foundation.unwrap_or_default(),
+            holes,
+            supports,
+        }
+    }
+}
+
+impl RawHole {
+    fn read(&self) -> Hole {
+        Hole {
+            at: self.tip.into(),
+            normal: self.tip_normal.into(),
+            diameter_mm: self.settings.diameter,
+            depth_mm: self.settings.depth,
+            square: self.settings.shape.as_deref() == Some("cube"),
+        }
+    }
+}
+
+impl RawPlate {
+    fn read(&self) -> Plate {
+        Plate {
+            middle: self.position.into(),
+        }
+    }
+}
+
+/// One model's supports with their parents found among them.
+fn linked(supports: &[(String, RawSupport)]) -> Vec<Support> {
+    let places: HashMap<&str, usize> = (supports.iter().enumerate())
+        .map(|(place, (id, _))| (id.as_str(), place))
+        .collect();
+    (supports.iter())
+        .map(|(_, support)| support.read(&places))
+        .collect()
+}
+
+impl RawSupport {
+    fn read(&self, places: &HashMap<&str, usize>) -> Support {
+        let Settings {
+            tip,
+            base_tip,
+            base,
+        } = &self.settings;
+        let on = |parent: Option<&String>, at: Xyz, normal: Option<Xyz>, head_mm: Scalar| {
+            let (at, normal) = (at.into(), normal.map_or(Vec3::ZERO, Vec3::from));
+            let Some(parent) = parent else {
+                return End::Model {
+                    at,
+                    normal,
+                    head_mm,
+                };
+            };
+            (places.get(parent.as_str())).map_or(End::Lost, |&host| End::Support {
+                host,
+                at,
+                normal,
+                head_mm,
+            })
+        };
+        let lower = if !self.is_base_tip {
+            End::Plate {
+                at: self.base.into(),
+                column_mm: base.length + base.join_length,
+            }
+        } else if self.object_id_base == self.object_id_tip {
+            let head_mm = base_tip.as_ref().map_or(0.0, |head| head.length);
+            let parent = self.parent_base_id.as_ref();
+            on(parent, self.base, self.base_normal, head_mm)
+        } else {
+            End::Lost
+        };
+        Support {
+            upper: on(
+                self.parent_tip_id.as_ref(),
+                self.tip,
+                self.tip_normal,
+                tip.length,
+            ),
+            lower,
+            mini: self.mini.unwrap_or_default(),
+            contact_diameter_mm: tip.point_diameter,
+            contact_depth_mm: tip.penetration,
+            head_mm: tip.length,
+            pillar_diameter_mm: tip.diameter,
+            foot_diameter_mm: base.diameter,
+            foot_thickness_mm: base.length,
+        }
+    }
+}

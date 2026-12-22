@@ -147,6 +147,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "lychee"
+path = "fuzz_targets/lychee.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "font"
 path = "fuzz_targets/font.rs"
 test = false
