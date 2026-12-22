@@ -628,10 +628,16 @@ fn blocked(cavity: &Sdf, blockers: &[Blocker]) -> Option<Sdf> {
     let grid = cavity.grid();
     let band_mm = cavity.band_mm();
     let mut candidates: HashSet<IVec3> = cavity.tile_keys().collect();
+    // Past the cavity there is nothing to take, however far a blocker reaches.
+    let (low, high) = candidates
+        .iter()
+        .fold((IVec3::MAX, IVec3::MIN), |(low, high), tile| {
+            (low.min(*tile), high.max(*tile))
+        });
     for blocker in blockers {
         let reach = Vec3::splat(blocker.core_mm + blocker.radius_mm + blocker.wall_mm + band_mm);
-        let first = tile_of(grid.voxel(blocker.from.min(blocker.to) - reach));
-        let last = tile_of(grid.voxel(blocker.from.max(blocker.to) + reach));
+        let first = tile_of(grid.voxel(blocker.from.min(blocker.to) - reach)).max(low);
+        let last = tile_of(grid.voxel(blocker.from.max(blocker.to) + reach)).min(high);
         for z in first.z..=last.z {
             for y in first.y..=last.y {
                 for x in first.x..=last.x {

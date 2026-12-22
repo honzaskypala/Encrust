@@ -7,8 +7,8 @@
 
 use core_geometry::{Bvh, Mesh, Ray, Scalar, Transform, Vec3, ball, cuboid, raycast_placed};
 use core_volume::{
-    Cancel, HollowMode, HollowSettings, ModelHollow, across_mm, blocker_markers, fitted_blocker,
-    hollow,
+    Blocker, Cancel, HollowMode, HollowSettings, ModelHollow, across_mm, blocker_markers,
+    fitted_blocker, hollow,
 };
 
 const PI: Scalar = std::f32::consts::PI;
@@ -59,6 +59,20 @@ fn a_blocker_smaller_than_the_wall_still_reaches_into_the_cavity() {
     assert!(
         (kept - expected).abs() / expected < 0.15,
         "a 2 mm blocker on a 2 mm wall keeps a lens of {expected} mm3 solid, got {kept}"
+    );
+}
+
+#[test]
+fn a_blocker_far_larger_than_the_model_only_leaves_it_solid() {
+    let mesh = ball(Vec3::ZERO, 10.0, 48, 48);
+    let mut model = ModelHollow::default();
+    // Tile by tile over its whole reach this would never end.
+    model.place_blocker(Blocker::ball(Vec3::ZERO, 1e6));
+    let asked = model.asking(&shell_of(2.0));
+    let solid = hollow(&mesh, &Bvh::build(&mesh), &asked, Cancel::never()).expect("it hollows");
+    assert_eq!(
+        solid.cavity_mm3, 0.0,
+        "a kilometre of solid leaves no cavity"
     );
 }
 
