@@ -1,4 +1,4 @@
-//! A Lychee Slicer scene taken as a project (ADR 0512); what is read, and in what space, is in
+//! A Lychee Slicer scene taken as a project (ADR 0517); what is read, and in what space, is in
 //! `docs/formats/lychee.md`.
 
 mod blockers;

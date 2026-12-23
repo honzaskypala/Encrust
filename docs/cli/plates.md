@@ -113,7 +113,7 @@ encrust estimate plate.encrust --plate 2 --machine-on-every-plate --project-out 
 ```
 
 A Lychee scene (`.lys`, or a `.lyt` with its models' files where it says or beside it) is taken
-wherever a project is, and prints about the middle of the plate of the printer you name (ADR 0512);
+wherever a project is, and prints about the middle of the plate of the printer you name (ADR 0517);
 `inspect` counts from the middle. `--project-out` keeps it as a project and is refused over the scene itself:
 
 ```sh
