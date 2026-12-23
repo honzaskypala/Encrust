@@ -281,6 +281,23 @@ fn a_chitubox_project_opens_as_a_project() {
     assert!((1200.0..1400.0).contains(&resin), "resin {resin}");
 }
 
+#[test]
+fn a_chitubox_project_takes_its_resin_from_the_printer_named_alone() {
+    let dir = output_file("chitubox-resin-on-profiles");
+    let _ = std::fs::remove_dir_all(&dir);
+    resin_set_up_on(&dir, "grey", "elegoo-mars-4-ultra");
+    let scene = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../scene-chitubox/tests/fixtures/cube.chitubox");
+    let scene = scene.to_str().unwrap();
+
+    let output = encrust_with_profiles(
+        &dir,
+        &["estimate", scene, "--printer", "elegoo-mars-4-ultra"],
+    );
+
+    assert!(output.status.success(), "{}", stderr(&output));
+}
+
 /// The fixture was saved before a project named its printer by id alone (ADR 0261), and
 /// carried one with none: there is nothing here to slice it on.
 #[test]

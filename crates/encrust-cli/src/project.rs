@@ -67,9 +67,8 @@ fn open_on_plate(path: &Path, job: &JobArgs) -> Result<(Project, Option<[f32; 2]
 
 /// How large the plate of the printer the flags or the active plate name is.
 fn plate_mm(manifest: &Manifest, job: &JobArgs) -> Result<[f32; 2]> {
-    let volume = machine(manifest, manifest.active_plate, job)?
-        .printer
-        .build_volume;
+    let (printer, _) = printer_on(manifest, manifest.active_plate, job)?;
+    let volume = printer.build_volume;
     Ok([volume.x, volume.y])
 }
 
@@ -357,28 +356,9 @@ fn saved_supports(
 /// the engine tunes the resin to the machine as the window does.
 pub(crate) fn machine(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
     let flags = &job.profile;
-    let (printer_named, resin_named) = manifest.machine_of(plate);
+    let (_, resin_named) = manifest.machine_of(plate);
     let number = plate + 1;
-    let (printer, printer_id) = match (&flags.profile, flags.printer_id()) {
-        (Some(path), _) => {
-            let printer = PrinterProfile::load(path)
-                .with_context(|| format!("cannot load {}", path.display()))?;
-            (printer, None)
-        }
-        (None, Some(id)) => {
-            let why = format!("--printer {id} is not among your printers");
-            (printer_of(id, &why)?, Some(id.to_owned()))
-        }
-        (None, None) => {
-            let id = printer_named.with_context(|| {
-                format!("plate {number} of the project names no printer: pick one with --printer")
-            })?;
-            let why = format!(
-                "the printer {id} of plate {number} is not among yours: pick one with --printer"
-            );
-            (printer_of(id, &why)?, Some(id.to_owned()))
-        }
-    };
+    let (printer, printer_id) = printer_on(manifest, plate, job)?;
     let mut resin = match (&flags.material, &flags.resin) {
         (Some(path), _) => MaterialProfile::load(path)
             .with_context(|| format!("cannot load {}", path.display()))?,
@@ -400,6 +380,37 @@ pub(crate) fn machine(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<
         printer_id,
         resin,
     })
+}
+
+/// The printer the flags name, else the one `plate` names, with its id where it has one.
+fn printer_on(
+    manifest: &Manifest,
+    plate: u32,
+    job: &JobArgs,
+) -> Result<(PrinterProfile, Option<String>)> {
+    let flags = &job.profile;
+    let number = plate + 1;
+    match (&flags.profile, flags.printer_id()) {
+        (Some(path), _) => {
+            let printer = PrinterProfile::load(path)
+                .with_context(|| format!("cannot load {}", path.display()))?;
+            Ok((printer, None))
+        }
+        (None, Some(id)) => {
+            let why = format!("--printer {id} is not among your printers");
+            Ok((printer_of(id, &why)?, Some(id.to_owned())))
+        }
+        (None, None) => {
+            let (named, _) = manifest.machine_of(plate);
+            let id = named.with_context(|| {
+                format!("plate {number} of the project names no printer: pick one with --printer")
+            })?;
+            let why = format!(
+                "the printer {id} of plate {number} is not among yours: pick one with --printer"
+            );
+            Ok((printer_of(id, &why)?, Some(id.to_owned())))
+        }
+    }
 }
 
 fn printer_of(id: &str, why: &str) -> Result<PrinterProfile> {
