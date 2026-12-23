@@ -49,6 +49,7 @@ fn a_model_reads_with_where_it_stands_and_what_was_done_to_it() {
     let hole = Hole {
         at: Vec3::new(0.0, 0.0, 5.0),
         normal: Vec3::Z,
+        rotation_deg: None,
         diameter_mm: 2.0,
         depth_mm: 2.2,
         square: false,
@@ -108,6 +109,8 @@ fn a_scene_without_meshes_names_the_file_of_its_model() {
     assert_eq!(model.size, Some(Vec3::splat(10.0)));
     assert_eq!(model.scale, Vec3::splat(0.5));
     assert!(model.mended && model.holes[0].square);
+    let turned = Vec3::new(0.0, 90.0, 0.0);
+    assert_eq!(model.holes[0].rotation_deg, Some(turned));
     assert!(!model.supports[0].mini && copy.supports[0].mini);
     assert_eq!(copy.blockers[0].shape, BlockerShape::Sphere);
     assert_eq!(made.file, None);

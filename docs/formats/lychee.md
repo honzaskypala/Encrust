@@ -103,6 +103,9 @@ trunk, `base.diameter` and `base.length` for the foot.
   end. A few start in neither. Its sizes are on the plate. `settings.type` is `cylinder`, or `cube`
   for a square of side `diameter` whose own y is swung by the shortest way onto the drilling
   direction.
+- `tipRotation`, null for most holes, turns one as `rotation` does an object. The way out of the
+  wall is then its z and the sides of a square run along its x and y; `tipNormal` is its -y, which
+  lies in the wall, and is not to be drilled along.
 - A hollow blocker: `objectId`, `type` (`sphere`, `cylinder` along its z, or `cube`) and
   `stlMatrix`, which carries a solid 10 mm across into the model's frame, column by column.
 - `foundation` is the raft of one object: `enabled`, `size` and `type`, of which `triangle` (a net

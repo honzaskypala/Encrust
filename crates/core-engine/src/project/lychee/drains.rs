@@ -2,6 +2,8 @@ use core_geometry::{Bvh, Mesh, Quat, Ray, Scalar, Transform, Vec3};
 use core_volume::{DrainHole, HoleKind, HoleShape, HoleSize, lift_for};
 use scene_lychee::Hole;
 
+use super::rotation_of;
+
 /// How near the surface a hole's point is on it, mm.
 const ON_SURFACE_MM: Scalar = 0.05;
 
@@ -28,14 +30,29 @@ pub(super) fn drains(holes: &[Hole], mesh: &Mesh, transform: Transform) -> Vec<D
 fn can_be_drilled(hole: &Hole) -> bool {
     let sizes = [hole.diameter_mm, hole.depth_mm];
     hole.at.is_finite()
-        && hole.normal.try_normalize().is_some()
+        && outward(hole).try_normalize().is_some()
         && sizes.iter().all(|size| size.is_finite() && *size > 0.0)
+}
+
+/// The way out of the wall `hole` is in.
+fn outward(hole: &Hole) -> Vec3 {
+    (hole.rotation_deg).map_or(hole.normal, |turn| rotation_of(turn) * Vec3::Z)
+}
+
+/// The way a side of a square `hole` runs: one that was not turned has its own y swung straight
+/// onto the way it is drilled.
+fn side(hole: &Hole) -> Vec3 {
+    let turn = hole.rotation_deg.map_or_else(
+        || Quat::from_rotation_arc(Vec3::Y, -hole.normal.normalize_or_zero()),
+        rotation_of,
+    );
+    turn * Vec3::X
 }
 
 /// Lychee drills from a point against the normal of the wall it is on, which is the cavity's for
 /// a hole put in from inside; Encrust drills every hole inwards.
 fn drain(hole: Hole, mesh: &Mesh, bvh: &Bvh) -> DrainHole {
-    let inward = -hole.normal.normalize_or_zero();
+    let inward = -outward(&hole).normalize_or_zero();
     let start = hole.at - inward * ON_SURFACE_MM;
     let met = bvh.raycast(&Ray::new(start, inward)).map(|hit| {
         let normal =
@@ -62,8 +79,7 @@ fn drain(hole: Hole, mesh: &Mesh, bvh: &Bvh) -> DrainHole {
     }
 }
 
-/// The outline of `hole` about `axis`: a square one is a box whose own y is swung straight onto
-/// the way it is drilled, and Encrust measures it over its corners.
+/// The outline of `hole` about `axis`: Encrust measures a square one over its corners.
 fn sized(hole: Hole, axis: Vec3, depth_mm: Scalar) -> HoleSize {
     let round = HoleSize::round(hole.diameter_mm, depth_mm, 1.0);
     if !hole.square {
@@ -77,8 +93,8 @@ fn sized(hole: Hole, axis: Vec3, depth_mm: Scalar) -> HoleSize {
     let Some((unturned, _)) = DrainHole::sized(hole.at, axis, square, 0.0).corner() else {
         return square;
     };
-    let inward = -hole.normal.normalize_or_zero();
-    let corner = Quat::from_rotation_arc(Vec3::Y, inward) * Vec3::new(1.0, 0.0, 1.0);
+    let side = side(&hole);
+    let corner = side + axis.cross(side);
     let across = axis.cross(unturned);
     HoleSize {
         turn_deg: (corner.dot(across).atan2(corner.dot(unturned))).to_degrees(),
@@ -98,6 +114,7 @@ mod tests {
         Hole {
             at,
             normal,
+            rotation_deg: None,
             diameter_mm: 2.0,
             depth_mm: DEPTH_MM,
             square: false,
@@ -176,6 +193,31 @@ mod tests {
         let reach = corner * drain.diameter_mm / 2.0;
         assert_eq!(sides, 4);
         // A square of 2 mm has its corners 1 mm off its middle both ways.
+        assert!(
+            reach.abs().distance(Vec3::new(0.0, 1.0, 1.0)) < 1e-4,
+            "a corner at {reach}"
+        );
+    }
+
+    #[test]
+    fn a_turned_hole_goes_along_its_own_z_and_not_its_normal() {
+        // On the face x = 10, whose normal the turn makes its z; what is stored lies in the face.
+        let turned = Hole {
+            square: true,
+            rotation_deg: Some(Vec3::new(90.0, 30.0, 90.0)),
+            ..hole(Vec3::new(10.0, 5.0, 5.0), -Vec3::Z)
+        };
+        let drain = drilled(turned, 1.0);
+        assert!(
+            drain.axis.distance(-Vec3::X) < 1e-6,
+            "straight in, not {}",
+            drain.axis
+        );
+        assert_eq!(drain.kind, HoleKind::Drain);
+        let (corner, _) = drain.corner().expect("it has corners");
+        // Turned back by the 30 degrees, a square of 2 mm has its sides along the faces.
+        let back = Quat::from_rotation_x(30_f32.to_radians());
+        let reach = back * corner * drain.diameter_mm / 2.0;
         assert!(
             reach.abs().distance(Vec3::new(0.0, 1.0, 1.0)) < 1e-4,
             "a corner at {reach}"

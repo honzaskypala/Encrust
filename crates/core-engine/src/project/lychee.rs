@@ -124,12 +124,15 @@ fn object(
     (state, meshes)
 }
 
+/// The rotation a scene stores as degrees about x, then y, then z.
+fn rotation_of(degrees: Vec3) -> Quat {
+    let turn = degrees.map(Scalar::to_radians);
+    Quat::from_rotation_z(turn.z) * Quat::from_rotation_y(turn.y) * Quat::from_rotation_x(turn.x)
+}
+
 /// Where `model` stands about the middle of its plate.
 fn placement(model: &Model, plate: Option<&Plate>, mesh: &Mesh) -> Transform {
-    let turn = model.rotation_deg.map(Scalar::to_radians);
-    let rotation = Quat::from_rotation_z(turn.z)
-        * Quat::from_rotation_y(turn.y)
-        * Quat::from_rotation_x(turn.x);
+    let rotation = rotation_of(model.rotation_deg);
     let turned = Transform::from_scale_rotation_translation(model.scale, rotation, Vec3::ZERO);
     let lowest = placed_aabb(mesh, turned).map_or(0.0, |bounds| bounds.mins.z);
     let middle = plate.map_or(Vec3::ZERO, |plate| plate.middle);

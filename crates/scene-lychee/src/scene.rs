@@ -90,6 +90,8 @@ pub struct Hole {
     pub at: Vec3,
     /// Out of the wall it was put on: the cavity's own for a hole made from inside.
     pub normal: Vec3,
+    /// How it is turned, applied as a model's; its z is then the way out, whatever `normal` says.
+    pub rotation_deg: Option<Vec3>,
     /// Across the hole, along a side where it is square.
     pub diameter_mm: Scalar,
     pub depth_mm: Scalar,

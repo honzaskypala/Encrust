@@ -178,6 +178,7 @@ struct RawHole {
     object_id: Option<String>,
     tip: Xyz,
     tip_normal: Xyz,
+    tip_rotation: Option<Xyz>,
     settings: HoleSize,
 }
 
@@ -286,6 +287,7 @@ impl RawHole {
         Hole {
             at: self.tip.into(),
             normal: self.tip_normal.into(),
+            rotation_deg: self.tip_rotation.map(Vec3::from),
             diameter_mm: self.settings.diameter,
             depth_mm: self.settings.depth,
             square: self.settings.shape.as_deref() == Some("cube"),
