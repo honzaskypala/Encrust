@@ -2472,6 +2472,8 @@ notice-finding-walk = Finding the shortest way along the surface
 notice-exporting = Exporting the models
 # A project file being written; $name is its file name.
 notice-saving-project = Saving { $name }
+# A scene of another slicer being read; $name is its file name.
+notice-opening-scene = Opening { $name }
 notice-drain-reading = Reading the model for its holes and plugs
 notice-drain-drilling = Drilling the holes
 notice-drain-plugs = { $count ->
@@ -2539,6 +2541,7 @@ project-save-newer = The project { $path } was saved by a newer version, Encrust
 project-cannot-draw = cannot draw the project's picture
 project-cannot-write = cannot write the project { $path }
 project-write-lost = the thread writing the project stopped without finishing
+project-read-lost = the thread reading the scene stopped without finishing
 project-unsaved = This plate has changes that are not in a project file.
 project-recovered = Restored the plate as Encrust last copied it; it is not saved yet.
 # $names lists support groups, comma separated. "Update to the saved profile" is the menu item under Save.

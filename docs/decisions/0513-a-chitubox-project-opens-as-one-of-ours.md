@@ -30,6 +30,8 @@ and the browser open one through the call they already make.
 - The project says that it stands about the middle of a plate, and whoever opens it, knowing the
   printer, puts it there with `Project::stand_on`. Nothing of this is written to a `.encrust`.
 - A hollowed or drilled mesh is taken as it is. The file does not say what was done to it.
+- The window reads one on a thread of its own, since the supports of a full plate take seconds; a
+  project of ours still builds nothing (ADR 0191).
 - It is only ever read. Saving asks for a name, and no project is written over it.
 
 ## Consequences

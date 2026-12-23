@@ -68,18 +68,44 @@ fn opened(saved_on: &str, yours: &[&str], working_on: &str) -> Parts {
     parts
 }
 
-#[test]
-fn a_chitubox_project_opens_unsaved_about_the_middle_of_the_plate_in_hand() {
-    let scene = concat!(
+/// A Chitubox project of two cubes.
+fn chitubox_scene() -> Handed {
+    Handed::Path(PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../scene-chitubox/tests/fixtures/cube.chitubox"
-    );
+    )))
+}
+
+/// Polls the scene being read until it ends, at most 10 s.
+fn finish_reading(window: &mut Window) {
+    for _ in 0..1000 {
+        if !reading::poll(window) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("two cubes read well within 10 s");
+}
+
+#[test]
+fn a_chitubox_project_opens_unsaved_about_the_middle_of_the_plate_in_hand() {
     let mut parts = Parts::of(Doc::default(), Tool::Supports);
     let mut window = parts.window();
     stand_on(&mut window, MARS);
 
-    crate::app::open_by_what_it_is(&mut window, Handed::Path(PathBuf::from(scene)));
+    crate::app::open_by_what_it_is(&mut window, chitubox_scene());
+    assert_eq!(
+        window.doc.project.reading().as_deref(),
+        Some("cube.chitubox"),
+        "its card names the file"
+    );
+    assert!(
+        !crate::panels::still_starting(&mut window),
+        "the start page gives way to it"
+    );
+    finish_reading(&mut window);
 
+    assert_eq!(window.doc.project.reading(), None, "the card goes");
     let cube = &window.doc.scene.objects()[0];
     let middle = window.doc.plate.center();
     let expected = middle + Vec3::new(10.0, -5.0, 10.0);
@@ -90,6 +116,49 @@ fn a_chitubox_project_opens_unsaved_about_the_middle_of_the_plate_in_hand() {
     );
     assert_eq!(window.doc.project.path, None, "Save has to ask where");
     assert!(is_dirty(&window), "closing has to ask first");
+}
+
+#[test]
+fn a_scene_read_over_a_plate_worked_on_meanwhile_asks_first() {
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+    mark_saved(&mut window);
+    open(&mut window, &chitubox_scene());
+    window.doc.scene = scene_of_boxes(&[(Vec3::ZERO, Vec3::ONE), (Vec3::ONE, Vec3::ONE)]);
+
+    finish_reading(&mut window);
+
+    assert_eq!(window.doc.scene.objects().len(), 2, "nothing thrown away");
+    assert!(matches!(window.doc.project.asking, Some(Asking::Open(_))));
+}
+
+#[test]
+fn a_cancelled_scene_leaves_the_plate_as_it_is() {
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+    mark_saved(&mut window);
+    open(&mut window, &chitubox_scene());
+
+    window.doc.project.stop_reading();
+
+    assert!(!reading::poll(&mut window));
+    assert!(!is_dirty(&window), "the box is still there");
+}
+
+#[test]
+fn a_scene_that_will_not_read_says_so_and_leaves_the_plate() {
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+    mark_saved(&mut window);
+    open(
+        &mut window,
+        &Handed::bytes("no.chitubox", Arc::from(&b"no scene"[..])),
+    );
+
+    finish_reading(&mut window);
+
+    assert!(window.machine.status.is_error());
+    assert!(!is_dirty(&window), "the box is still there");
 }
 
 fn plate_of(id: &str) -> BuildPlate {

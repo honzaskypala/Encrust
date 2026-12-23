@@ -85,6 +85,7 @@ pub(super) fn jobs(stack: &mut Stack, window: &mut Window) {
     prepare(stack, window);
     export(stack, window);
     saving(stack, window);
+    opening(stack, window);
     let network = window.machine.network.job.as_ref();
     let shown =
         network.map(|job| Running::of(job.label(), job.fraction()).stopping(job.is_cancelling()));
@@ -108,6 +109,15 @@ fn saving(stack: &mut Stack, window: &Window) {
     let shown = (window.doc.project.writing())
         .map(|name| Running::of(tr!("notice-saving-project", name = name), None).fixed());
     job_card(stack, "project-saving", shown);
+}
+
+/// Another program's scene being read; the plate stays when it is cancelled.
+fn opening(stack: &mut Stack, window: &mut Window) {
+    let shown = (window.doc.project.reading())
+        .map(|name| Running::of(tr!("notice-opening-scene", name = name), None));
+    if job_card(stack, "scene-opening", shown) {
+        window.doc.project.stop_reading();
+    }
 }
 
 /// Prepare for print going, or waiting for Continue.

@@ -5,6 +5,7 @@
 //! `core_engine::project`. What the window converts to and from it is `state`.
 
 pub mod inserted;
+pub mod reading;
 pub mod state;
 pub mod writing;
 
@@ -41,6 +42,8 @@ pub struct Opened {
     closing: bool,
     /// The plate being written, off the drawing thread.
     writing: Option<writing::Writing>,
+    /// The scene of another program being read, off the drawing thread too.
+    reading: Option<reading::Reading>,
 }
 
 /// What the window is about to do to a plate nobody has written down.
@@ -84,6 +87,16 @@ impl Opened {
         let path = &self.writing.as_ref()?.path;
         Some(path.file_name()?.to_string_lossy().into_owned())
     }
+
+    /// The name of the scene being read, while it is.
+    pub fn reading(&self) -> Option<String> {
+        Some(files::file_name(self.reading.as_ref()?.file.path()))
+    }
+
+    /// Forgets the scene being read, and the plate stays.
+    pub fn stop_reading(&mut self) {
+        self.reading = None;
+    }
 }
 
 /// Starts a project from nothing, asking first about work that is not written down.
@@ -109,6 +122,7 @@ pub fn clear(window: &mut Window) {
     window.doc.scene = Scene::default();
     window.machine.slicing.take_profile_settings();
     window.doc.history = History::default();
+    window.doc.project.stop_reading();
     window.doc.project.path = None;
     window.doc.project.saved = Some(digest(&captured(window).manifest));
     window.machine.status = Status::Info(tr!("action-new-project"));
@@ -124,37 +138,62 @@ pub fn open_dialog(window: &mut Window) {
 /// Opens a project in place of the plate, asking first about models on it that are not
 /// written down.
 pub fn open(window: &mut Window, file: &Handed) {
-    if !window.doc.scene.is_empty() && is_dirty(window) {
+    if holds_unsaved_models(window) {
         window.doc.project.asking = Some(Asking::Open(file.clone()));
         return;
     }
     open_now(window, file);
 }
 
+/// Whether another plate in this one's place would lose models nobody has written down.
+fn holds_unsaved_models(window: &Window) -> bool {
+    !window.doc.scene.is_empty() && is_dirty(window)
+}
+
 /// Opens a project over whatever the window was holding.
 fn open_now(window: &mut Window, file: &Handed) {
-    let Some(preview) = read_in(window, file) else {
+    window.doc.project.stop_reading();
+    if files::has_extension(file.path(), &[EXTENSION]) {
+        put_down(window, file, read(file));
+    } else {
+        reading::start(window, file.clone());
+    }
+}
+
+/// Stands the project `read` from `file` in place of the plate, or says why it would not read.
+fn put_down(window: &mut Window, file: &Handed, read: anyhow::Result<Project>) {
+    let Some(preview) = take_in(window, file, read) else {
         return;
     };
     let path = file.path().to_path_buf();
     remember(window, &path, preview);
-    // Another program's project is only read: the plate is new, and Save asks where it goes.
+    // Another program's scene is only read: the plate is new, and Save asks where it goes.
     let is_ours = files::has_extension(&path, &[EXTENSION]);
     window.doc.project.path = is_ours.then_some(path);
     window.doc.project.saved = is_ours.then(|| digest(&captured(window).manifest));
 }
 
-/// Puts the plate of `file` in place of the one in hand, the undo history with it. Answers
-/// the file's picture, or `None` when it would not read.
-fn read_in(window: &mut Window, file: &Handed) -> Option<Option<Vec<u8>>> {
-    let path = file.path().to_path_buf();
+fn read(file: &Handed) -> anyhow::Result<Project> {
     let read = match file {
         Handed::Path(path) => load(path),
         Handed::Bytes { bytes, .. } => read_from(std::io::Cursor::new(&bytes[..])),
     };
-    let read = read
-        .map_err(anyhow::Error::new)
-        .with_context(|| tr!("project-cannot-open", path = path.display().to_string()));
+    read.map_err(anyhow::Error::new).with_context(|| {
+        tr!(
+            "project-cannot-open",
+            path = file.path().display().to_string()
+        )
+    })
+}
+
+/// Puts the plate `read` from `file` in place of the one in hand, the undo history with it.
+/// Answers the file's picture, or `None` when it would not read.
+fn take_in(
+    window: &mut Window,
+    file: &Handed,
+    read: anyhow::Result<Project>,
+) -> Option<Option<Vec<u8>>> {
+    let path = file.path().to_path_buf();
     let mut project = window.machine.status.report(
         &tr!("status-opened", path = path.display().to_string()),
         read,
@@ -224,7 +263,8 @@ fn follow_profiles(window: &mut Window) {
 /// Opens the recovery copy at `copy` as the unsaved plate it was, under the project file it
 /// `belonged` to, so Save writes there and closing asks first. Answers whether it read.
 pub fn recover(window: &mut Window, copy: &std::path::Path, belonged: Option<PathBuf>) -> bool {
-    if read_in(window, &Handed::Path(copy.to_path_buf())).is_none() {
+    let copy = Handed::Path(copy.to_path_buf());
+    if take_in(window, &copy, read(&copy)).is_none() {
         return false;
     }
     window.doc.project.path = belonged;

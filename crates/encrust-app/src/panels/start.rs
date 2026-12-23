@@ -29,6 +29,7 @@ pub fn still_starting(window: &mut Window) -> bool {
     let quiet = window.doc.scene.is_empty()
         && window.doc.project.path.is_none()
         && !window.doc.imports.is_busy()
+        && window.doc.project.reading().is_none()
         && *window.tool == Tool::default();
     if !quiet {
         window.view.options.started = true;

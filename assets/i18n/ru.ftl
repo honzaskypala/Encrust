@@ -2484,6 +2484,8 @@ notice-finding-walk = Поиск кратчайшего пути по повер
 notice-exporting = Экспорт моделей
 # A project file being written; $name is its file name.
 notice-saving-project = Сохранение { $name }
+# A scene of another slicer being read; $name is its file name.
+notice-opening-scene = Открытие { $name }
 notice-drain-reading = Чтение модели для отверстий и пробок
 notice-drain-drilling = Сверление отверстий
 notice-drain-plugs = { $count ->
@@ -2548,6 +2550,7 @@ project-save-newer = Проект { $path } сохранён в более но�
 project-cannot-draw = не удалось создать миниатюру проекта
 project-cannot-write = не удалось записать проект { $path }
 project-write-lost = поток записи проекта остановился, не закончив
+project-read-lost = поток чтения сцены остановился, не закончив
 project-unsaved = На этой платформе есть изменения, которых нет в файле проекта.
 project-recovered = Платформа восстановлена по последней копии; она ещё не сохранена.
 project-supports-behind = После сохранения проекта изменились профили групп: { $names }. Чтобы применить их, выберите «Обновить по профилю» в меню кнопки «Сохранить».

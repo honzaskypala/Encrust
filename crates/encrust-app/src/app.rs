@@ -508,7 +508,8 @@ impl eframe::App for SlicerApp {
         }
         self.hand_written_file_to_the_network();
         let exporting = self.machine.exporting.poll(&mut self.machine.status);
-        if exporting | project::writing::poll(ui.ctx(), &mut self.window()) {
+        let reading = project::reading::poll(&mut self.window());
+        if exporting | reading | project::writing::poll(ui.ctx(), &mut self.window()) {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(100));
         }
