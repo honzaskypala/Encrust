@@ -44,6 +44,8 @@ they already make.
 - A model stands as far from the middle of the user's plate as it did from the middle of Lychee's:
   authors prepare for machines of every size. Whoever opens a scene, knowing the printer, settles it
   by `Project::stand_on`; `inspect` names none and counts from the middle.
+- macOS offers the window for a scene under *Open With*, by its extension and as an alternate, so
+  Lychee stays the program a double-click opens. Windows and Linux register nothing for it.
 - A scene is only ever read. Saving asks for a name, and no project is written over a scene.
 - A scene holding a model marked as protected is refused whole.
 

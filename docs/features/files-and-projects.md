@@ -19,7 +19,8 @@ Part of [what Encrust can do](../features.md).
   files are looked for where the scene says they lay from it, then next to it, and one found in
   neither place you are asked to find; the others are then looked for in its folder too. In a browser
   pick them together with the scene. Its cavities are hollowed as it opens, which can take several
-  seconds; a notice shows it and can cancel it.
+  seconds; a notice shows it and can cancel it. On macOS the installed app is also offered for a
+  scene in Finder, under Open With.
 - **Double-click an `.encrust` project** to open it in Encrust: after the macOS app, the Windows
   installer or Store copy, or the `.deb` is installed. On macOS an open window takes the project,
   and a drop on the Dock icon or `open` does the same. On Windows and Linux it opens in a window of
