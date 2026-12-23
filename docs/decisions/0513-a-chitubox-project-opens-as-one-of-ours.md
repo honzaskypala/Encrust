@@ -32,6 +32,8 @@ and the browser open one through the call they already make.
 - A hollowed or drilled mesh is taken as it is. The file does not say what was done to it.
 - The window reads one on a thread of its own, since the supports of a full plate take seconds; a
   project of ours still builds nothing (ADR 0191).
+- macOS offers the window for one under *Open With*, by its extension and as an alternate, so
+  Chitubox stays the program a double-click opens. Windows and Linux register nothing for it.
 - It is only ever read. Saving asks for a name, and no project is written over it.
 
 ## Consequences

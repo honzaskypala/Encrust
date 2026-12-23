@@ -15,7 +15,8 @@ Part of [what Encrust can do](../features.md).
   the middle of the plate, on your own printer's plate, and its supports, which you can edit as any
   others. Chitubox's braces are replaced by Encrust's own. It opens as an unsaved project, so Save
   asks for a name and the file is never written over. A plate full of supports can take several
-  seconds to open; a notice shows it and can cancel it.
+  seconds to open; a notice shows it and can cancel it. On macOS the installed app is also offered
+  for one in Finder, under Open With.
 - **Double-click an `.encrust` project** to open it in Encrust: after the macOS app, the Windows
   installer or Store copy, or the `.deb` is installed. On macOS an open window takes the project,
   and a drop on the Dock icon or `open` does the same. On Windows and Linux it opens in a window of

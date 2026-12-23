@@ -43,6 +43,18 @@
 				<string>app.encrust.project</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Chitubox Project</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>chitubox</string>
+			</array>
+		</dict>
 	</array>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Encrust contributors · AGPL-3.0</string>
