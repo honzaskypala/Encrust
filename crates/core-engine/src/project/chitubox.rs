@@ -4,6 +4,7 @@
 mod feet;
 mod frame;
 mod groups;
+mod props;
 mod trees;
 
 use std::io::{Read, Seek};

@@ -36,10 +36,12 @@ pub(super) struct Contact {
 }
 
 /// One support: its joints, those of them that are contacts, and what it stands on.
-struct Tree {
-    nodes: Vec<TreeNode>,
-    tips: Vec<(usize, Contact)>,
-    landing: Landing,
+pub(super) struct Tree {
+    pub nodes: Vec<TreeNode>,
+    pub tips: Vec<(usize, Contact)>,
+    pub landing: Landing,
+    /// The sizes of one that has no tip to have them from.
+    pub prop: Option<Sizes>,
 }
 
 impl Standing {
@@ -69,7 +71,8 @@ impl Standing {
     pub(super) fn numbered(self, groups: &Groups) -> (Vec<SupportTree>, Vec<SupportPoint>) {
         let trees = (self.trees.into_iter())
             .filter_map(|mut tree| {
-                let trunk = groups.number(&tree.tips.first()?.1.sizes);
+                let tip = tree.tips.first().map(|(_, contact)| contact.sizes);
+                let trunk = groups.number(&tip.or(tree.prop)?);
                 for (node, contact) in &tree.tips {
                     let group = groups.number(&contact.sizes);
                     tree.nodes[*node].head = (group != trunk).then_some(group);
@@ -101,12 +104,12 @@ struct Tip {
     contact: Contact,
 }
 
-struct Builder<'a> {
-    frame: &'a Frame,
+pub(super) struct Builder<'a> {
+    pub frame: &'a Frame,
     ways: &'a [Way],
     balls: FastMap<usize, Scalar>,
     bvh: Bvh,
-    feet: Feet,
+    pub feet: Feet,
 }
 
 impl Builder<'_> {
@@ -137,6 +140,8 @@ impl Builder<'_> {
                 standing.trees.extend(self.trees(root, &tips));
             }
         }
+        let props = self.props(&standing.trees, &mut used);
+        standing.trees.extend(props);
         standing.left_out_mm = (self.frame.struts.iter().zip(used))
             .filter(|(strut, used)| !used && strut.part.kind == PartKind::Pillar)
             .map(|(strut, _)| strut.radius_mm() * 2.0)
@@ -346,6 +351,7 @@ impl Limbs<'_> {
             nodes: growing.nodes,
             tips: growing.contacts,
             landing,
+            prop: None,
         }
     }
 }

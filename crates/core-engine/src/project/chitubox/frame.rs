@@ -43,9 +43,9 @@ pub(super) struct Frame {
 }
 
 /// A stretch of a strut from one joint to the next, as its nearer joint sees it.
-struct Link {
-    to: usize,
-    strut: usize,
+pub(super) struct Link {
+    pub to: usize,
+    pub strut: usize,
     length_mm: Scalar,
 }
 
@@ -128,7 +128,7 @@ impl Frame {
     }
 
     /// The stretches that leave each joint.
-    fn links(&self) -> Vec<Vec<Link>> {
+    pub(super) fn links(&self) -> Vec<Vec<Link>> {
         let mut links: Vec<Vec<Link>> = (self.joints.iter()).map(|_| Vec::new()).collect();
         for (strut, chain) in self
             .struts

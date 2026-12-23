@@ -270,6 +270,32 @@ fn a_branch_low_on_a_tall_trunk_stands_on_it_so_the_trunk_is_braced_to_its_top()
 }
 
 #[test]
+fn a_pillar_that_only_props_another_stands_though_it_holds_no_tip() {
+    let at = |x, z| Vec3::new(x, 0.0, z);
+    let mut parts = pillar_on(-30.0, at(0.0, -7.0)).to_vec();
+    parts.push(tip(at(0.0, -5.0), at(0.0, -7.0)));
+    parts.extend(pillar_on(-30.0, at(5.0, -12.0)));
+    parts.extend([
+        part(PartKind::Pillar, at(5.0, -26.0), at(0.0, -22.0), [0.3, 0.3]),
+        part(PartKind::Pillar, at(5.0, -14.0), at(0.0, -10.0), [0.3, 0.3]),
+        // Comes down by the last strut, to the other support as the nearer: the prop ends there.
+        tip(at(1.0, -5.0), at(1.0, -10.8)),
+    ]);
+    // Nothing is tied to this one.
+    parts.extend(pillar_on(-30.0, at(20.0, -12.0)));
+
+    let object = stood(cube(), 25.0, parts, None);
+
+    let [_, prop] = object.supports.frozen.as_slice() else {
+        panic!("a support and what props it");
+    };
+    assert_eq!(prop.tip_count(), 0);
+    assert!(near(prop.landing().base, at(5.0, -30.0)));
+    assert!(near(prop.root().position, at(5.0, -14.0)));
+    assert_joints(prop, &[at(5.0, -14.0), at(1.0, -10.8)]);
+}
+
+#[test]
 fn a_support_may_stand_on_the_model() {
     let at = |x, z| Vec3::new(x, 0.0, z);
     let parts = vec![

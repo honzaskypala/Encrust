@@ -89,6 +89,7 @@ A body is 72 bytes, in the model's own space:
 | a place from the middle of the plate | the same place from the middle of the plate printed on |
 | bodies that come down to a foot, a raft or the model | a support tree; a trunk is as far as it runs plumb and of one width |
 | a branch over 5 mm under the top of its trunk | a tree of its own that stands on the trunk |
+| a pillar that holds no contact but is tied to one that does | a tree with no tip |
 | slanted struts a contact comes down by only as a last resort, and other loose struts | left out; the bracing of each group is on where there were any, at their commonest width |
 | a contact | where the axis of the tip leaves the surface, in a group of its sizes |
 | a contact over nothing, or lower than its foot | its contact, where Encrust grows a support again |
