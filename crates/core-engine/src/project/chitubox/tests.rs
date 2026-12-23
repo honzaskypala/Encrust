@@ -48,11 +48,15 @@ fn part(kind: PartKind, from: Vec3, to: Vec3, radii_mm: [Scalar; 2]) -> Part {
 
 /// A pillar of 1 mm from `top` down to a plate at -10 mm, with its flare and foot.
 fn pillar(top: Vec3) -> [Part; 3] {
-    let at = |z| top.with_z(z);
+    pillar_on(-10.0, top)
+}
+
+fn pillar_on(plate_z: Scalar, top: Vec3) -> [Part; 3] {
+    let at = |up_mm| top.with_z(plate_z + up_mm);
     [
-        part(PartKind::Pillar, top, at(-8.2), [0.5, 0.5]),
-        part(PartKind::Flare, at(-8.2), at(-9.2), [0.5, 1.5]),
-        part(PartKind::Foot, at(-9.2), at(-10.0), [3.0, 2.0]),
+        part(PartKind::Pillar, top, at(1.8), [0.5, 0.5]),
+        part(PartKind::Flare, at(1.8), at(0.8), [0.5, 1.5]),
+        part(PartKind::Foot, at(0.8), at(0.0), [3.0, 2.0]),
     ]
 }
 
@@ -237,6 +241,32 @@ fn a_slanted_strut_is_a_limb_where_nothing_else_holds_what_is_over_it() {
     };
     assert_eq!(tree.tip_count(), 2);
     assert!(joints(tree).iter().any(|at| near(*at, held.with_z(-8.0))));
+}
+
+#[test]
+fn a_branch_low_on_a_tall_trunk_stands_on_it_so_the_trunk_is_braced_to_its_top() {
+    let at = |x, z| Vec3::new(x, 0.0, z);
+    let mut parts = pillar_on(-30.0, at(0.0, -7.0)).to_vec();
+    parts.extend([
+        tip(at(0.0, -5.0), at(0.0, -7.0)),
+        part(PartKind::Pillar, at(3.0, -15.0), at(0.0, -20.0), [0.3, 0.3]),
+        part(PartKind::Pillar, at(3.0, -7.0), at(3.0, -15.0), [0.3, 0.3]),
+        tip(at(3.0, -5.0), at(3.0, -7.0)),
+        part(PartKind::Pillar, at(-2.0, -7.0), at(0.0, -9.0), [0.3, 0.3]),
+        tip(at(-2.0, -5.0), at(-2.0, -7.0)),
+    ]);
+
+    let object = stood(cube(), 25.0, parts, None);
+
+    let [trunk, branch] = object.supports.frozen.as_slice() else {
+        panic!("a trunk and a branch on it");
+    };
+    assert!(near(trunk.root().position, at(0.0, -9.0)), "near its top");
+    assert_eq!(trunk.tip_count(), 2, "its own and the branch near its top");
+    assert!(near(trunk.landing().base, at(0.0, -30.0)));
+    assert!(branch.landing().on_support);
+    assert!(near(branch.landing().base, at(0.0, -20.0)));
+    assert_joints(branch, &[at(3.0, -15.0), at(3.0, -7.0), at(3.0, -5.0)]);
 }
 
 #[test]

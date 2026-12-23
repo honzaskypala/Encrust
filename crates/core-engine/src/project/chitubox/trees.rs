@@ -12,6 +12,10 @@ use super::groups::{Groups, Sizes, hundredths};
 /// How much further out than it was asked to go in the surface over a contact may be, mm.
 const SURFACE_WITHIN_MM: Scalar = 0.5;
 
+/// How far under the top of a trunk a branch may join and be of one tree with it, mm. A trunk is
+/// braced up to its lowest branch, so one lower stands on it as a support of its own (ADR 0431).
+const NEAR_TOP_MM: Scalar = 5.0;
+
 /// A model's supports before the project's groups have numbers, in the model's own space.
 #[derive(Default)]
 pub(super) struct Standing {
@@ -130,7 +134,7 @@ impl Builder<'_> {
                 standing.loose.extend(sunk.map(|tip| tip.contact));
             }
             if !tips.is_empty() {
-                standing.trees.push(self.tree(root, &tips));
+                standing.trees.extend(self.trees(root, &tips));
             }
         }
         standing.left_out_mm = (self.frame.struts.iter().zip(used))
@@ -235,39 +239,48 @@ impl Builder<'_> {
         over
     }
 
-    /// The support that holds `tips` up from `root`.
-    fn tree(&self, root: usize, tips: &[Tip]) -> Tree {
+    /// The support that holds `tips` up from `root`, and those that stand low on its trunk.
+    fn trees(&self, root: usize, tips: &[Tip]) -> Vec<Tree> {
         let foot = self.frame.joints[root].at;
         let sizes = &tips[0].contact.sizes;
-        let mut growing = Growing {
+        let limbs = Limbs {
             builder: self,
             over: self.held_up(tips),
             tips: tips.iter().map(|tip| (tip.joint, tip)).collect(),
             trunk_mm: sizes.pillar as Scalar / 200.0,
-            least_z: self.feet.least_z(sizes),
-            nodes: Vec::new(),
-            contacts: Vec::new(),
         };
         // On the model only the joint over the contact is one of the support's own.
-        let on_model = (growing.over.get(&root).and_then(|above| above.first()))
+        let on_model = (limbs.above(root).first())
             .filter(|_| self.frame.joints[root].is_contact)
             .and_then(|above| Some((*above, self.strut_under(*above)?)));
-        let landing = if let Some((above, strut)) = on_model {
-            growing.least_z = Scalar::NEG_INFINITY;
-            growing.grow(growing.trunk_top(above, foot));
-            Landing::on_part(self.surface(strut, root))
-        } else {
-            growing.grow(growing.trunk_top(root, foot));
-            Landing {
-                on_model: false,
-                ..Landing::on_part(foot.with_z(self.feet.plate_z))
-            }
-        };
-        Tree {
-            nodes: growing.nodes,
-            tips: growing.contacts,
-            landing,
+        if let Some((above, strut)) = on_model {
+            let start = limbs.lowest_fork(&limbs.trunk(above, foot), Scalar::NEG_INFINITY);
+            let landing = Landing::on_part(self.surface(strut, root));
+            return vec![limbs.tree(start, landing, Scalar::NEG_INFINITY)];
         }
+        let least_z = self.feet.least_z(sizes);
+        let trunk = limbs.trunk(root, foot);
+        let near_top_z = self.frame.joints[trunk[trunk.len() - 1]].at.z - NEAR_TOP_MM;
+        let landing = Landing {
+            on_model: false,
+            ..Landing::on_part(foot.with_z(self.feet.plate_z))
+        };
+        let start = limbs.lowest_fork(&trunk, near_top_z);
+        let mut trees = vec![limbs.tree(start, landing, least_z)];
+        for ends in (trunk.windows(2)).take_while(|ends| ends[0] != start) {
+            let at = self.frame.joints[ends[0]].at;
+            let seat = at.with_z(at.z.max(least_z));
+            let landing = Landing {
+                on_support: true,
+                ..Landing::on_part(seat)
+            };
+            let apart = limbs
+                .above(ends[0])
+                .iter()
+                .filter(|joint| **joint != ends[1]);
+            trees.extend(apart.map(|joint| limbs.tree(*joint, landing, seat.z)));
+        }
+        trees
     }
 
     fn strut_under(&self, joint: usize) -> Option<usize> {
@@ -278,67 +291,96 @@ impl Builder<'_> {
     }
 }
 
-/// A support being put together from its root up.
-struct Growing<'a> {
+/// What stands on one foot or contact.
+struct Limbs<'a> {
     builder: &'a Builder<'a>,
     /// The joints each joint holds up.
     over: FastMap<usize, Vec<usize>>,
     tips: FastMap<usize, &'a Tip>,
     trunk_mm: Scalar,
+}
+
+impl Limbs<'_> {
+    fn above(&self, joint: usize) -> &[usize] {
+        self.over.get(&joint).map_or(&[], Vec::as_slice)
+    }
+
+    /// The joints of the trunk from `joint` up, for as far as it runs plumb over `foot` and of
+    /// one width.
+    fn trunk(&self, joint: usize, foot: Vec3) -> Vec<usize> {
+        let frame = self.builder.frame;
+        let goes_on = |joint: &usize| {
+            let strut = self.builder.strut_under(*joint);
+            let at = frame.joints[*joint].at.truncate();
+            at.distance(foot.truncate()) <= SAME_JOINT_MM
+                && strut.is_some_and(|strut| {
+                    let strut = &frame.struts[strut];
+                    strut.part.kind == PartKind::Pillar
+                        && (strut.radius_mm() - self.trunk_mm).abs() < SAME_JOINT_MM
+                })
+        };
+        let next = |joint: &usize| self.above(*joint).iter().copied().find(goes_on);
+        std::iter::successors(Some(joint), next).collect()
+    }
+
+    /// The lowest joint of `trunk` over `least_z` that holds more than the trunk, else its top: a
+    /// trunk ends at its first node, and is braced no higher.
+    fn lowest_fork(&self, trunk: &[usize], least_z: Scalar) -> usize {
+        let top = trunk[trunk.len() - 1];
+        let fork = |joint: &&usize| {
+            self.above(**joint).len() > 1 && self.builder.frame.joints[**joint].at.z > least_z
+        };
+        trunk.iter().find(fork).copied().unwrap_or(top)
+    }
+
+    /// The support that starts at `start`, none of it lower than `least_z`.
+    fn tree(&self, start: usize, landing: Landing, least_z: Scalar) -> Tree {
+        let mut growing = Growing {
+            limbs: self,
+            least_z,
+            nodes: Vec::new(),
+            contacts: Vec::new(),
+        };
+        growing.grow(start);
+        Tree {
+            nodes: growing.nodes,
+            tips: growing.contacts,
+            landing,
+        }
+    }
+}
+
+/// A support being put together from its root up.
+struct Growing<'a> {
+    limbs: &'a Limbs<'a>,
     least_z: Scalar,
     nodes: Vec<TreeNode>,
     contacts: Vec<(usize, Contact)>,
 }
 
 impl Growing<'_> {
-    /// How far up from `joint` the trunk runs plumb over `foot` and of one width, holding nothing
-    /// on the way: a trunk ends at its first node, and is braced no higher.
-    fn trunk_top(&self, joint: usize, foot: Vec3) -> usize {
-        let frame = self.builder.frame;
-        let plumb = |joint: usize| {
-            let at = frame.joints[joint].at.truncate();
-            at.distance(foot.truncate()) <= SAME_JOINT_MM
-        };
-        let mut top = joint;
-        while let Some([above]) = self.over.get(&top).map(Vec::as_slice) {
-            let strut = self
-                .builder
-                .strut_under(*above)
-                .map(|strut| &frame.struts[strut]);
-            let goes_on = strut.is_some_and(|strut| {
-                strut.part.kind == PartKind::Pillar
-                    && (strut.radius_mm() - self.trunk_mm).abs() < SAME_JOINT_MM
-            });
-            if !goes_on || !plumb(*above) {
-                break;
-            }
-            top = *above;
-        }
-        top
-    }
-
     /// Stands `start` and all it holds up.
     fn grow(&mut self, start: usize) {
         let mut next = vec![(start, None)];
         while let Some((joint, parent)) = next.pop() {
             let node = self.node(joint, parent);
-            let above = self.over.get(&joint).into_iter().flatten();
+            let above = self.limbs.above(joint).iter();
             next.extend(above.map(|above| (*above, Some(node))));
         }
     }
 
     /// The node `joint` becomes over `parent`, which is `parent` itself where no strut ends.
     fn node(&mut self, joint: usize, parent: Option<usize>) -> usize {
-        let builder = self.builder;
+        let builder = self.limbs.builder;
         let strut = builder.strut_under(joint);
-        let radius_mm = strut.map_or(self.trunk_mm, |strut| {
+        let radius_mm = strut.map_or(self.limbs.trunk_mm, |strut| {
             builder.frame.struts[strut].radius_mm()
         });
-        let tip = self.tips.get(&joint);
+        let tip = self.limbs.tips.get(&joint);
         let at = builder.frame.joints[joint].at;
         let position = tip.map_or(at.with_z(at.z.max(self.least_z)), |tip| tip.contact.at);
         if let Some(parent) = parent.filter(|_| tip.is_none()) {
-            let above = self.over.get(&joint).map_or(&[][..], Vec::as_slice);
+            let above = self.limbs.above(joint);
             // A brace that ends on a strut leaves a joint where the strut merely goes on.
             let goes_on = above.len() == 1 && builder.strut_under(above[0]) == strut;
             if goes_on || self.nodes[parent].position.distance(position) <= SAME_JOINT_MM {

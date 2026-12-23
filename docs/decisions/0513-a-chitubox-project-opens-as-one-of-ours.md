@@ -22,6 +22,8 @@ and the browser open one through the call they already make.
 - Bodies are joined where they meet, and each contact comes down over as little of slanted struts as
   it can. What it comes down by is a `frozen` support tree, edited as any other. The slanted struts
   nothing needs are the braces: they are left out, and Encrust ties the trunks as its own bracing does.
+- Encrust braces a trunk up to its lowest branch, so a branch over 5 mm under the top stands on the
+  trunk as a support of its own (ADR 0431), and the trunk is braced to its top.
 - A contact over nothing, or too low for a trunk, is grown again.
 - The project says that it stands about the middle of a plate, and whoever opens it, knowing the
   printer, puts it there with `Project::stand_on`. Nothing of this is written to a `.encrust`.
