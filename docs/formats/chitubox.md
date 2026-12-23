@@ -1,0 +1,98 @@
+# Chitubox project (`.chitubox`)
+
+A plate prepared in Chitubox Basic: the models as they stand, their supports body by body, and a
+picture. Nothing here is published by its vendor. It was established from two projects and checked on
+126 files by six authors, 148 models with 113,000 support bodies, none of which departs from it.
+The project of Chitubox Pro (`.ctp`, magic `0xAB231253`) is another format and is not read.
+
+## Container
+
+All values are little-endian. Offsets are from the start of the file, and the parts lie in any order.
+
+| Offset | Type | Value |
+|---|---|---|
+| 0 | `u32` | magic `0xAB231243` |
+| 4 | `u32` | how many models there are |
+| 8 | `u32` | where the table of models starts |
+| 12 | `u32` | where the picture starts, 400 by 300 px, run-length RGB15 as in a `.ctb`; not read |
+
+The table holds 680 bytes a model:
+
+| Offset | Type | Value |
+|---|---|---|
+| 0 | 256 bytes | the name of the file it came from, ended by a zero |
+| 256 | `f32` × 2 | where it stands across the plate, **from the middle of the plate**, mm |
+| 264 | `f32` | how far its lowest point is over the plate, mm |
+| 268 | `u32` | where its supports start, `0xFFFFFFFF` without any |
+| 272 | `u32` | where its mesh starts |
+| 276 | `u32` | how many bytes the mesh is |
+| 280 | `u32` | varies; not understood |
+
+The rest is zero. The size of the plate, the printer, the resin and the print settings are not in the
+file.
+
+## Mesh
+
+36 bytes a face: nine `f32`, the corners in turn, without normals. It is centred on its bounding box,
+and turned, sized, hollowed and drilled already: none of that can be taken back. That space, whose
+origin is the middle of the box, is the model's own; the plate is at `min z - lift` in it.
+
+## Supports
+
+| Offset | Type | Value |
+|---|---|---|
+| 0 | `u32` | how many bodies there are |
+| 4 | `u32` | where they start |
+| 8 | `u32` | where the raft's outline starts |
+| 12 | `u32` | how many bytes that outline is, 20 |
+
+The outline is five `f32`: least and most x, least and most y, thickness, mm. It is filled in only
+where one of the bodies is a raft. Otherwise it, like the rest of the block, is whatever the memory
+held.
+
+A body is 72 bytes, in the model's own space:
+
+| Offset | Type | Value |
+|---|---|---|
+| 0 | `u32` | tag `0xEA342389` |
+| 4 | `u32` | kind |
+| 8 | `f32` × 3 | first end |
+| 20 | `f32` × 3 | second end |
+| 32 | `f32` × 2 | radius at the first and the second end, mm; a foot's are the other way round |
+| 40 | `u32` | where its triangles start, laid out as a mesh |
+| 44 | `u32` | how many bytes they are |
+| 48 | `f32` | how deep a tip goes into the model, mm |
+
+| Kind | Body | First end | Second end |
+|---|---|---|---|
+| 1 | tip | contact, inside the model | joint under it |
+| 2 | tip of a support that stands on the model | contact, inside the model | joint over it |
+| 3 | pillar, limb or brace: nothing tells them apart | mostly the upper | mostly the lower |
+| 4 | cone that widens a pillar into its foot | upper | lower |
+| 5 | foot | upper | on the plate |
+| 6 | raft | nothing of use, far under the plate | |
+| 7 | ball on a contact | across the ball | |
+| 8, 9 | ball on a joint | across the ball | |
+| 12 | strut from the model to the model | contact | contact |
+
+- Bodies are not linked. What meets, ends within 0.05 mm of the same point, or of the axis of what it
+  ends on.
+- A foot of 12 triangles is square, its radius the circle through the corners; others are round.
+- A contact is as deep in the model as the tip says, less the radius of its ball. 740 tips in seven of
+  the files say zero and are drawn 0.1 to 0.6 mm deep all the same, mostly 0.3: the mesh tells.
+- Without feet the pillars end on the top of the raft.
+
+## What Encrust makes of it
+
+| Chitubox | Encrust |
+|---|---|
+| a place from the middle of the plate | the same place from the middle of the plate printed on |
+| bodies that come down to a foot, a raft or the model | a support tree; a trunk is as far as it runs plumb and of one width |
+| slanted struts a contact comes down by only as a last resort, and other loose struts | left out; the bracing of each group is on where there were any, at their commonest width |
+| a contact | where the axis of the tip leaves the surface, in a group of its sizes |
+| a contact over nothing, or lower than its foot | its contact, where Encrust grows a support again |
+| a flat raft | the solid raft of ours, which has a lip, as thick |
+
+A way down is the one over the least of slanted struts, then the shortest: a limb is crossed since
+nothing else holds what is over it, a brace is not since the pillar under it does. Of the 24,741 tips
+in the files checked, two come down to nothing.

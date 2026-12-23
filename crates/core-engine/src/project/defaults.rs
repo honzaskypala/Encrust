@@ -106,6 +106,7 @@ mod tests {
             manifest: Manifest::new(Some("a-printer".to_owned()), Some("a-resin".to_owned())),
             models: Vec::new(),
             preview: None,
+            from_middle: false,
         };
         let mut bytes = Cursor::new(Vec::new());
         write_to(&mut bytes, &saved).expect("an empty project in memory writes");

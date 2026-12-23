@@ -36,17 +36,41 @@ pub use by_machine::every_plate;
 
 /// A project to stage from, with its key where a server keeps steps: the plate this server
 /// wrote to `path` where the file is still as written, else the file as read.
-pub(crate) fn opened(path: &Path, watch: &Watch) -> Result<(Project, Seed)> {
+pub(crate) fn opened(path: &Path, job: &JobArgs, watch: &Watch) -> Result<(Project, Seed)> {
     let Some(steps) = &watch.steps else {
-        return Ok((open(path)?, None));
+        return Ok((open_on_plate(path, job)?.0, None));
     };
     if let Some((key, document)) = steps.written(path) {
         return Ok((document.into_project(), Some((Arc::clone(steps), key))));
     }
-    let project = open(path)?;
-    let seed = (steps.file_key(path).ok())
-        .map(|file| (Arc::clone(steps), Key::of(&[b"project"]).with(file)));
+    let (project, stood_on) = open_on_plate(path, job)?;
+    let seed = (steps.file_key(path).ok()).map(|file| {
+        let key = Key::of(&[b"project"]).with(file);
+        // The same file stands elsewhere on another printer's plate.
+        let key = stood_on.map_or(key, |[x, y]| key.then(format!("{x}x{y}").as_bytes()));
+        (Arc::clone(steps), key)
+    });
     Ok((project, seed))
+}
+
+/// [`open`]s a project to stage, standing one laid out about the middle of its plate on the
+/// printer the flags name; answers with the size of its plate then.
+fn open_on_plate(path: &Path, job: &JobArgs) -> Result<(Project, Option<[f32; 2]>)> {
+    let mut project = open(path)?;
+    if !project.from_middle {
+        return Ok((project, None));
+    }
+    let plate_mm = plate_mm(&project.manifest, job)?;
+    project.stand_on(plate_mm);
+    Ok((project, Some(plate_mm)))
+}
+
+/// How large the plate of the printer the flags or the active plate name is.
+fn plate_mm(manifest: &Manifest, job: &JobArgs) -> Result<[f32; 2]> {
+    let volume = machine(manifest, manifest.active_plate, job)?
+        .printer
+        .build_volume;
+    Ok([volume.x, volume.y])
 }
 
 /// The models `plate` of `project` prints, each as a server made it before where `seed` names
@@ -83,17 +107,21 @@ pub fn open(path: &Path) -> Result<Project> {
 }
 
 /// The plate each of `paths` was left on, laid on one in the order given, the first's settings
-/// kept; spread, where `arranged`, over the printer its flags or the first project name.
-pub fn laid_together(paths: &[PathBuf], arranged: Option<&JobArgs>) -> Result<Project> {
+/// kept; spread, where `arrange`d, over the printer its flags or the first project name.
+pub fn laid_together(paths: &[PathBuf], job: &JobArgs, arrange: bool) -> Result<Project> {
     let opened = paths
         .iter()
         .map(|path| open(path))
         .collect::<Result<Vec<_>>>()?;
-    laid_of(opened, arranged)
+    laid_of(opened, (job, arrange))
 }
 
 /// `projects` laid as [`laid_together`] lays the files they were read from.
-fn laid_of(projects: Vec<Project>, arranged: Option<&JobArgs>) -> Result<Project> {
+fn laid_of(mut projects: Vec<Project>, (job, arrange): (&JobArgs, bool)) -> Result<Project> {
+    if projects.iter().any(|project| project.from_middle) {
+        let plate_mm = plate_mm(&projects[0].manifest, job)?;
+        (projects.iter_mut()).for_each(|project| project.stand_on(plate_mm));
+    }
     let mut opened = projects.into_iter();
     let first = opened.next().context("no project to lay on the plate")?;
     let mut laid = Project {
@@ -105,14 +133,15 @@ fn laid_of(projects: Vec<Project>, arranged: Option<&JobArgs>) -> Result<Project
         },
         models: Vec::new(),
         preview: None,
+        from_middle: false,
     };
     insert(&mut laid, first, 0);
     for project in opened {
         insert(&mut laid, project, 0);
     }
-    let Some(job) = arranged else {
+    if !arrange {
         return Ok(laid);
-    };
+    }
     let printer = machine(&laid.manifest, 0, job)?.printer;
     let (low_mm, plate_mm) = crate::stage::usable_area(&printer);
     let spread = Edit::Arrange {

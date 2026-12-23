@@ -138,8 +138,10 @@ fn open_now(window: &mut Window, file: &Handed) {
     };
     let path = file.path().to_path_buf();
     remember(window, &path, preview);
-    window.doc.project.path = Some(path);
-    window.doc.project.saved = Some(digest(&captured(window).manifest));
+    // Another program's project is only read: the plate is new, and Save asks where it goes.
+    let is_ours = files::has_extension(&path, &[EXTENSION]);
+    window.doc.project.path = is_ours.then_some(path);
+    window.doc.project.saved = is_ours.then(|| digest(&captured(window).manifest));
 }
 
 /// Puts the plate of `file` in place of the one in hand, the undo history with it. Answers
@@ -158,6 +160,8 @@ fn read_in(window: &mut Window, file: &Handed) -> Option<Option<Vec<u8>>> {
         read,
     )?;
     let preview = project.preview.take();
+    let plate = &window.doc.plate;
+    project.stand_on([plate.x_mm, plate.y_mm]);
     // Before the plate is applied, so a note or failure of what follows stands over it.
     if let Some(release) = project.manifest.newer_release() {
         window.machine.status = Status::Info(tr!(

@@ -1778,6 +1778,7 @@ filter-mesh = Mesh
 filter-sliced = Sliced file
 filter-model-or-project = Model or project
 filter-project = Encrust project
+filter-project-or-scene = Project or Chitubox file
 filter-printer-profile = Printer profile
 filter-resin = Resin profile or sliced file
 filter-picture = Picture

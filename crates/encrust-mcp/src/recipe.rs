@@ -21,6 +21,9 @@ pub use scoped::ForObjects;
 pub use shape::{Cut, Mend, Modelling, Relief};
 pub use slicing::Slicing;
 
+/// What the command line opens as a project: the window's own, and Chitubox's.
+const PROJECTS: [&str; 2] = ["encrust", "chitubox"];
+
 /// The preparation of one model for one printer and resin.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Recipe {
@@ -221,12 +224,12 @@ impl Recipe {
         })
     }
 
-    /// Whether the model is a project the window saved, whose models, poses and supports
+    /// Whether the model is a project the window or Chitubox saved, whose models, poses and supports
     /// stand as saved: the command line refuses every flag that would shape them.
     pub fn is_project(&self) -> bool {
-        self.model
-            .extension()
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("encrust"))
+        self.model.extension().is_some_and(|extension| {
+            (PROJECTS.iter()).any(|known| extension.eq_ignore_ascii_case(known))
+        })
     }
 
     /// Whether the user named a printer and resin; a job with neither runs on the standard

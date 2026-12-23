@@ -76,6 +76,7 @@ impl Document {
             manifest,
             models: meshes,
             preview: None,
+            from_middle: false,
         };
         Self::from_project(project)
     }

@@ -1781,6 +1781,7 @@ filter-mesh = Полигональная сетка
 filter-sliced = Нарезанный файл
 filter-model-or-project = Модель или проект
 filter-project = Проект Encrust
+filter-project-or-scene = Проект или файл Chitubox
 filter-printer-profile = Профиль принтера
 filter-resin = Профиль смолы или нарезанный файл
 filter-picture = Изображение

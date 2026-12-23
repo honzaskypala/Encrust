@@ -16,7 +16,7 @@ cargo +nightly fuzz run sliced_chitu -- -max_total_time=60
 cargo +nightly fuzz run mesh         -- -max_total_time=300 -max_len=65536
 ```
 
-Twenty targets:
+Twenty-one targets:
 
 | target | what it covers |
 | --- | --- |
@@ -39,6 +39,7 @@ Twenty targets:
 | `sniff` | a file whose name says nothing: the sniffer picks the family, possibly the wrong one |
 | `resin_profile` | a resin another program exported, `.cfgx` or `.ini` by the first byte |
 | `project` | a `.encrust`: the zip, its manifest and every mesh blob, packed or raw |
+| `chitubox` | a `.chitubox`: its table, meshes and support bodies, and the trees made of them |
 | `font` | a font file read into outlines for a label: its tables, `kern` and glyph curves |
 
 Each reader is given the extension it expects rather than left to be found by chance, because a

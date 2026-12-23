@@ -1,0 +1,200 @@
+use std::io::{Read, Seek, SeekFrom};
+
+use core_geometry::{Mesh, Scalar, Vec2, Vec3};
+
+use crate::part::PART_BYTES;
+use crate::{ChituboxError, PartKind, Supports};
+
+/// What a Chitubox project is called, without the dot.
+pub const EXTENSION: &str = "chitubox";
+
+const MAGIC: u32 = 0xAB23_1243;
+/// The magic, how many models there are, and where their table starts.
+const HEADER_BYTES: usize = 12;
+/// One model in the table: its name, then where it stands and where its parts of the file are.
+const ENTRY_BYTES: usize = 680;
+const NAME_BYTES: usize = 256;
+/// Three corners of three coordinates; the file keeps no normals.
+const FACE_BYTES: usize = 36;
+/// Where the supports of a model without any are.
+const NOWHERE: u32 = u32::MAX;
+/// How many parts there are, where they start, and where and how long the raft's outline is.
+const SUPPORTS_HEADER_BYTES: usize = 16;
+/// The raft's outline: its sides, least and most x then y, and its thickness.
+const RAFT_BYTES: usize = 20;
+
+/// How far from the middle of its model or plate anything may be, mm: past any resin printer.
+pub(crate) const FARTHEST_MM: Scalar = 1_000.0;
+
+/// One model on the plate.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Model {
+    /// The file it was read from, by its name alone.
+    pub name: String,
+    /// In a space of its own about the middle of its bounding box, turned and sized as it
+    /// stands, mm; every face has corners of its own.
+    pub mesh: Mesh,
+    /// Where the origin of that space stands across the plate, from the plate's middle, mm.
+    pub position: Vec2,
+    /// How far over the plate its lowest point is, mm.
+    pub lift_mm: Scalar,
+    pub supports: Supports,
+}
+
+/// Whether a file starting with `head`, four bytes or more, is a Chitubox project.
+pub fn is_scene(head: &[u8]) -> bool {
+    head.starts_with(&MAGIC.to_le_bytes())
+}
+
+/// Reads every model on the plate in `source`, with its supports.
+pub fn read<R: Read + Seek>(mut source: R) -> Result<Vec<Model>, ChituboxError> {
+    let length = source.seek(SeekFrom::End(0))?;
+    let mut file = File { source, length };
+    if length < HEADER_BYTES as u64 {
+        return Err(ChituboxError::NotAScene);
+    }
+    let header = file.section("the header", 0, HEADER_BYTES as u64)?;
+    if !is_scene(&header) {
+        return Err(ChituboxError::NotAScene);
+    }
+    let (count, table_at) = (u64::from(word(&header, 4)), word(&header, 8));
+    let table = file.section("the table of models", table_at, count * ENTRY_BYTES as u64)?;
+    let entries: Vec<Entry> = (table.as_chunks().0.iter()).map(Entry::of).collect();
+    // No two models share a mesh, so together they are no longer than the file.
+    let meshes: u64 = (entries.iter())
+        .map(|entry| u64::from(entry.mesh_bytes))
+        .sum();
+    if meshes > length {
+        return Err(ChituboxError::Truncated {
+            what: "the meshes".to_owned(),
+        });
+    }
+    (entries.into_iter())
+        .map(|entry| file.model(entry))
+        .collect()
+}
+
+/// A model as the table lists it.
+struct Entry {
+    name: String,
+    position: Vec2,
+    lift_mm: Scalar,
+    supports_at: u32,
+    mesh_at: u32,
+    mesh_bytes: u32,
+}
+
+impl Entry {
+    fn of(bytes: &[u8; ENTRY_BYTES]) -> Self {
+        let name = &bytes[..NAME_BYTES];
+        let end = name.iter().position(|byte| *byte == 0);
+        let placed = vec3(bytes, NAME_BYTES);
+        Self {
+            name: String::from_utf8_lossy(&name[..end.unwrap_or(NAME_BYTES)]).into_owned(),
+            position: placed.truncate(),
+            lift_mm: placed.z,
+            supports_at: word(bytes, NAME_BYTES + 12),
+            mesh_at: word(bytes, NAME_BYTES + 16),
+            mesh_bytes: word(bytes, NAME_BYTES + 20),
+        }
+    }
+}
+
+/// An open file, read a section at a time.
+struct File<R> {
+    source: R,
+    length: u64,
+}
+
+impl<R: Read + Seek> File<R> {
+    /// The `length` bytes from `at`, which are `what` to whoever is told they are not there.
+    fn section(&mut self, what: &str, at: u32, length: u64) -> Result<Vec<u8>, ChituboxError> {
+        if u64::from(at) + length > self.length {
+            return Err(ChituboxError::Truncated {
+                what: what.to_owned(),
+            });
+        }
+        self.source.seek(SeekFrom::Start(u64::from(at)))?;
+        let mut bytes = vec![0; length as usize];
+        self.source.read_exact(&mut bytes)?;
+        Ok(bytes)
+    }
+
+    fn model(&mut self, entry: Entry) -> Result<Model, ChituboxError> {
+        let what = format!("the mesh of {}", entry.name);
+        let bytes = self.section(&what, entry.mesh_at, u64::from(entry.mesh_bytes))?;
+        let stands = entry.position.extend(entry.lift_mm);
+        let mesh =
+            mesh(&bytes)
+                .filter(|_| is_near(stands))
+                .ok_or_else(|| ChituboxError::BadMesh {
+                    model: entry.name.clone(),
+                })?;
+        Ok(Model {
+            mesh,
+            supports: self.supports(&entry)?,
+            position: entry.position,
+            lift_mm: entry.lift_mm,
+            name: entry.name,
+        })
+    }
+
+    fn supports(&mut self, entry: &Entry) -> Result<Supports, ChituboxError> {
+        if matches!(entry.supports_at, 0 | NOWHERE) {
+            return Ok(Supports::default());
+        }
+        let what = format!("the supports of {}", entry.name);
+        let header = self.section(&what, entry.supports_at, SUPPORTS_HEADER_BYTES as u64)?;
+        let [count, parts_at, raft_at, raft_bytes] = [0, 4, 8, 12].map(|at| word(&header, at));
+        let bytes = self.section(&what, parts_at, u64::from(count) * PART_BYTES as u64)?;
+        let mut supports = Supports::read(&bytes).ok_or_else(|| ChituboxError::BadSupports {
+            model: entry.name.clone(),
+        })?;
+        // Without a raft the outline is never filled in, and one release points nowhere for it.
+        let has_raft = (supports.parts.iter()).any(|part| part.kind == PartKind::Raft);
+        if has_raft && raft_bytes as usize == RAFT_BYTES {
+            let outline = self.section(&what, raft_at, RAFT_BYTES as u64)?;
+            supports.raft_mm = Some(float(&outline, 16))
+                .filter(|thickness_mm| *thickness_mm > 0.0 && *thickness_mm <= FARTHEST_MM);
+        }
+        Ok(supports)
+    }
+}
+
+/// The faces in `bytes`, or `None` where they are no mesh.
+fn mesh(bytes: &[u8]) -> Option<Mesh> {
+    let faces = bytes.len() / FACE_BYTES;
+    if faces == 0 || !bytes.len().is_multiple_of(FACE_BYTES) {
+        return None;
+    }
+    let vertices: Vec<Vec3> = (bytes.as_chunks::<{ FACE_BYTES / 3 }>().0.iter())
+        .map(|corner| vec3(corner, 0))
+        .collect();
+    if !vertices.iter().copied().all(is_near) {
+        return None;
+    }
+    let faces = (0..faces as u32)
+        .map(|face| [face * 3, face * 3 + 1, face * 3 + 2])
+        .collect();
+    Some(Mesh::new(vertices, faces))
+}
+
+/// Whether a point is a place on some printer, which a damaged coordinate is not.
+pub(crate) fn is_near(point: Vec3) -> bool {
+    point.abs().cmple(Vec3::splat(FARTHEST_MM)).all()
+}
+
+pub(crate) fn word(bytes: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+}
+
+pub(crate) fn float(bytes: &[u8], at: usize) -> Scalar {
+    Scalar::from_bits(word(bytes, at))
+}
+
+pub(crate) fn vec3(bytes: &[u8], at: usize) -> Vec3 {
+    Vec3::new(float(bytes, at), float(bytes, at + 4), float(bytes, at + 8))
+}
+
+#[cfg(test)]
+mod tests;

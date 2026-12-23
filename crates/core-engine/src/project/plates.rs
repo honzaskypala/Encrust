@@ -1,8 +1,9 @@
 //! Each plate of a project, and the printer and resin it prints on (ADR 0498).
 
+use core_geometry::{Scalar, Vec3};
 use serde::{Deserialize, Serialize};
 
-use super::Manifest;
+use super::{Manifest, Project};
 
 /// One plate as the project names it: what the plate bar calls it, and the catalogue ids of
 /// the machine it prints on, which the file names but does not carry (ADR 0261).
@@ -45,6 +46,18 @@ impl PlateEntry {
         let changed = (&self.printer, &self.resin) != (&source.printer, &source.resin);
         self.put_on(source.printer.clone(), source.resin.clone());
         changed
+    }
+}
+
+impl Project {
+    /// Stands what is laid out about the middle of a plate about the middle of one so wide and
+    /// deep, mm; a project that says where on its plate it stands is left there.
+    pub fn stand_on(&mut self, [x_mm, y_mm]: [Scalar; 2]) {
+        if std::mem::take(&mut self.from_middle) {
+            for object in &mut self.manifest.objects {
+                object.transform.translation += Vec3::new(x_mm, y_mm, 0.0) / 2.0;
+            }
+        }
     }
 }
 

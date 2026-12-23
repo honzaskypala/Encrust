@@ -127,9 +127,9 @@ impl Wanted {
                 (tr!("filter-model-or-project"), &OPENABLE),
                 (tr!("filter-mesh"), &MESHES),
                 (tr!("filter-sliced"), &crate::sliced::EXTENSIONS),
-                (tr!("filter-project"), &PROJECTS),
+                (tr!("filter-project-or-scene"), &PROJECTS),
             ],
-            Self::Project => vec![(tr!("filter-project"), &PROJECTS)],
+            Self::Project => vec![(tr!("filter-project-or-scene"), &PROJECTS)],
             Self::PrinterProfile => vec![(tr!("filter-printer-profile"), &["toml"])],
             Self::ResinProfile | Self::Profile(printer_profiles::Kind::Resin) => {
                 vec![(tr!("filter-resin"), &RESIN_SOURCES)]
@@ -182,8 +182,9 @@ pub const MESHES: [&str; 3] = ["stl", "obj", "3mf"];
 /// The pictures a relief is pressed from: what the window can decode.
 pub const PICTURES: [&str; 5] = ["png", "jpg", "jpeg", "bmp", "tga"];
 
-/// The project file, which is the one thing the window writes and reads back whole.
-pub const PROJECTS: [&str; 1] = [core_engine::project::EXTENSION];
+/// The project file, which is the one thing the window writes and reads back whole, and the
+/// project of another slicer that opens as one.
+pub const PROJECTS: [&str; 2] = core_engine::project::OPENS;
 
 /// What a model is read from: a mesh, or a sliced file built back into one (ADR 0294).
 pub const MODELS: [&str; MESHES.len() + crate::sliced::EXTENSIONS.len()] =
@@ -368,7 +369,12 @@ mod tests {
         let names: Vec<String> = wanted.filters().into_iter().map(|(name, _)| name).collect();
         assert_eq!(
             names,
-            ["Model or project", "Mesh", "Sliced file", "Encrust project"]
+            [
+                "Model or project",
+                "Mesh",
+                "Sliced file",
+                "Project or Chitubox file"
+            ]
         );
     }
 

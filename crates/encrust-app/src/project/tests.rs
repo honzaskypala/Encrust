@@ -68,6 +68,30 @@ fn opened(saved_on: &str, yours: &[&str], working_on: &str) -> Parts {
     parts
 }
 
+#[test]
+fn a_chitubox_project_opens_unsaved_about_the_middle_of_the_plate_in_hand() {
+    let scene = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../scene-chitubox/tests/fixtures/cube.chitubox"
+    );
+    let mut parts = Parts::of(Doc::default(), Tool::Supports);
+    let mut window = parts.window();
+    stand_on(&mut window, MARS);
+
+    crate::app::open_by_what_it_is(&mut window, Handed::Path(PathBuf::from(scene)));
+
+    let cube = &window.doc.scene.objects()[0];
+    let middle = window.doc.plate.center();
+    let expected = middle + Vec3::new(10.0, -5.0, 10.0);
+    assert!(
+        cube.transform.translation.distance(expected) < 1e-3,
+        "{} rather than {expected}",
+        cube.transform.translation
+    );
+    assert_eq!(window.doc.project.path, None, "Save has to ask where");
+    assert!(is_dirty(&window), "closing has to ask first");
+}
+
 fn plate_of(id: &str) -> BuildPlate {
     let catalogue = Catalogue::bundled().expect("the shipped profiles read");
     BuildPlate::from_profile(&catalogue.printer(id).expect("ships").profile)

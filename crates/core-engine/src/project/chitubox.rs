@@ -1,0 +1,140 @@
+//! A Chitubox project taken as one of Encrust's (ADR 0513); what is read, and in what space, is
+//! in `docs/formats/chitubox.md`.
+
+mod feet;
+mod frame;
+mod groups;
+mod trees;
+
+use std::io::{Read, Seek};
+use std::sync::Arc;
+
+use core_geometry::{
+    DEFAULT_WELD_TOLERANCE, Mesh, Region, Transform, diagnose, orient_outward, placed_aabb,
+    remove_duplicate_faces, weld,
+};
+use printer_profiles::{Raft, RaftStyle};
+use rayon::prelude::*;
+use scene_chitubox::{Model, PartKind, Supports};
+
+use self::groups::Groups;
+use self::trees::Standing;
+use super::{
+    Manifest, ModelMeshes, ObjectHollowState, ObjectId, ObjectState, ObjectSupportState,
+    PlateEntry, Project, ProjectError, Summary, assign_ids,
+};
+
+/// Reads the project in `source`: its models and supports as they stood, about the middle of a
+/// plate it does not say the size of. Chitubox's braces are left out for Encrust's own.
+pub(super) fn read<R: Read + Seek>(source: R) -> Result<Project, ProjectError> {
+    let models = scene_chitubox::read(source)?;
+    let bodies: Vec<Body> = (models.into_par_iter()).map(Body::of).collect();
+    let groups = Groups::of(bodies.iter().map(|body| &body.standing));
+    let (mut objects, meshes): (Vec<_>, Vec<_>) =
+        (bodies.into_iter()).map(|body| body.stood(&groups)).unzip();
+    assign_ids(&mut objects);
+
+    let mut manifest = Manifest::new(None, None);
+    manifest.plates = vec![PlateEntry::on("Plate 1".to_owned(), None, None)];
+    manifest.supports.groups = groups.table();
+    manifest.supports.raft = objects.first().and_then(|object| object.own_raft);
+    manifest.objects = objects;
+    Ok(Project {
+        manifest,
+        models: meshes,
+        preview: None,
+        from_middle: true,
+    })
+}
+
+/// A model readied as an imported one is, with its supports.
+struct Body {
+    name: String,
+    source: Arc<Mesh>,
+    summary: Summary,
+    transform: Transform,
+    raft: Raft,
+    standing: Standing,
+}
+
+impl Body {
+    fn of(model: Model) -> Self {
+        let mut welded = weld(&model.mesh, DEFAULT_WELD_TOLERANCE);
+        let doubled = remove_duplicate_faces(&mut welded.mesh);
+        let orientation = orient_outward(&mut welded.mesh);
+        let summary = Summary {
+            vertices_merged: welded.vertices_merged,
+            faces_removed: doubled.len(),
+            orientation,
+            diagnostics: diagnose(&welded.mesh),
+        };
+        // The plate, in the model's own space.
+        let lowest = placed_aabb(&welded.mesh, Transform::default());
+        let plate_z = lowest.map_or(0.0, |bounds| bounds.mins.z) - model.lift_mm;
+        let raft = raft(&model.supports);
+        Self {
+            standing: Standing::of(&model.supports, &welded.mesh, plate_z, raft),
+            name: model.name,
+            source: Arc::new(welded.mesh),
+            summary,
+            transform: Transform::from_translation(model.position.extend(-plate_z)),
+            raft,
+        }
+    }
+
+    fn stood(self, groups: &Groups) -> (ObjectState, ModelMeshes) {
+        let braces = self.standing.left_out_mm.len();
+        let (trees, points) = self.standing.numbered(groups);
+        tracing::info!(
+            model = self.name,
+            supports = trees.len(),
+            grown_again = points.len(),
+            braces_left_out = braces,
+            "read from a Chitubox project"
+        );
+        let state = ObjectState {
+            id: ObjectId::UNSET,
+            name: self.name,
+            roles: Vec::new(),
+            plate: 0,
+            transform: self.transform,
+            visible: true,
+            summary: self.summary,
+            supports: ObjectSupportState {
+                points,
+                frozen: trees,
+                ..ObjectSupportState::default()
+            },
+            hollow: ObjectHollowState::default(),
+            own_hollow: None,
+            own_drain: None,
+            own_supports: Vec::new(),
+            own_raft: Some(self.raft),
+            plug_of: None,
+            plugs_laid: None,
+            relief_painted: Region::default(),
+            shown_painted: Region::default(),
+            lift_mm: None,
+        };
+        let meshes = ModelMeshes {
+            source: self.source,
+            shell: None,
+            drilled: None,
+        };
+        (state, meshes)
+    }
+}
+
+/// Chitubox's raft is a slab under the whole model; `Skates` is the solid one of ours.
+fn raft(supports: &Supports) -> Raft {
+    let default = Raft::default();
+    Raft {
+        enabled: (supports.parts.iter()).any(|part| part.kind == PartKind::Raft),
+        style: RaftStyle::Skates,
+        thickness_mm: supports.raft_mm.unwrap_or(default.thickness_mm),
+        ..default
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -152,6 +152,7 @@ fn project() -> Project {
             drilled: None,
         }],
         preview: None,
+        from_middle: false,
     }
 }
 

@@ -11,6 +11,10 @@ Part of [what Encrust can do](../features.md).
   cavities and drain holes already cut, so nothing is recalculated. A project whose holes
   were last changed on the command line, or saved by a version before this, cuts them again
   once on opening.
+- Open a **Chitubox project** (`.chitubox`) you saved or were given: every model where it stood from
+  the middle of the plate, on your own printer's plate, and its supports, which you can edit as any
+  others. Chitubox's braces are replaced by Encrust's own. It opens as an unsaved project, so Save
+  asks for a name and the file is never written over.
 - **Double-click an `.encrust` project** to open it in Encrust: after the macOS app, the Windows
   installer or Store copy, or the `.deb` is installed. On macOS an open window takes the project,
   and a drop on the Dock icon or `open` does the same. On Windows and Linux it opens in a window of
@@ -38,6 +42,8 @@ Part of [what Encrust can do](../features.md).
 - Open other 3D formats (STEP, PLY, AMF and so on).
 - Open a 3MF whose model is not UTF-8, such as an object named in Latin-1: it is refused
   as malformed.
+- Open a project of Chitubox Pro (`.ctp`). A `.chitubox` holds no printer, resin or print settings, and
+  what was hollowed, drilled or turned in Chitubox cannot be undone here: the file keeps the result.
 - Open a project saved by version 3 or older of the project format.
 - Open a project saved by Encrust 0.11 or later in Encrust 0.10 or earlier.
 

@@ -248,6 +248,39 @@ fn a_project_slices_as_the_window_saved_it() {
     assert_eq!(report["models"][0]["input"].as_str(), Some("cube"));
 }
 
+/// The fixture is a 10 mm cube on two supports beside a tile of 10 by 10 by 2 mm: 1200 mm3, and
+/// the supports over it.
+#[test]
+fn a_chitubox_project_opens_as_a_project() {
+    let scene = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../scene-chitubox/tests/fixtures/cube.chitubox");
+    let resin = test_resin();
+    let mut args = vec![
+        scene.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+    ];
+    let refused = estimate(&args);
+    assert!(
+        stderr(&refused).contains("--printer"),
+        "{}",
+        stderr(&refused)
+    );
+
+    args.extend(["--printer", "elegoo-mars-4-ultra", "--json"]);
+    let output = estimate(&args);
+    assert!(output.status.success(), "{}", stderr(&output));
+
+    let report = json(&output);
+    assert_eq!(report["models"][0]["input"].as_str(), Some("cube.stl"));
+    assert_eq!(
+        report["models"][0]["supports"]["contacts"].as_u64(),
+        Some(2)
+    );
+    let resin = (report["print"]["resin_mm3"].as_f64()).expect("it was cut");
+    assert!((1200.0..1400.0).contains(&resin), "resin {resin}");
+}
+
 /// The fixture was saved before a project named its printer by id alone (ADR 0261), and
 /// carried one with none: there is nothing here to slice it on.
 #[test]

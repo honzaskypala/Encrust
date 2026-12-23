@@ -71,6 +71,7 @@ that bind it are in `.claude/rules/architecture.md`.
 |---|---|
 | `core-geometry` | Geometry every crate shares: `Mesh`, `Aabb`, `Transform`, `Bvh` and its queries, `Region`, `Adjacency`, `FastMap`/`FastSet`; repair (`weld`, `diagnose`, `orient_outward`, `fill_holes`, `mend`), cuts and splits, `surface_path`, `convex_hull`, and the primitives tests build from (`cuboid`, `ball`, `cylinder`, …). Its `lib.rs` re-exports are the catalogue |
 | `core-mesh-io` | Model files read: `MeshLoader` over a path or a `ModelFile` into `Loaded`, by `StlLoader`, `ObjLoader` and `ThreeMfLoader`, with their textures, and `decode_picture`; and written: `write_mesh`, `write_mesh_file`, `mesh_bytes` of `ExportPart`s as a 3MF or an STL by `MeshFormat` (ADR 0484) |
+| `scene-chitubox` | Chitubox projects read into plain data, knowing nothing of how Encrust prints: a `Model` with its mesh and place, the `Supports` under it as `Part`s by `PartKind`, `is_scene`, `ChituboxError`; `core-engine` makes a project of them (ADR 0513) |
 | `core-slicer` | A mesh cut into layers: `SliceSettings`, `LayerPlan` and `adaptive_plan`, `SliceEngine`/`PlaneSliceEngine` into `Sliced` `Layer`s of `Contour`s, `Windows` sampling a layer, `offset_contours` |
 | `core-raster` | Contours into pixels: `Rasterizer`/`ScanlineRasterizer` into `LayerRuns` and `LayerMask`, `RasterSettings`, the anti-aliased `Grey`, `downsample`, and `rings_of`, a mask traced back into rings |
 | `core-analysis` | What a layer cures and what it risks: `cure` into `Cured` `Piece`s, `pull_n`, `Measured` with its `Risk`s — islands, levers, peels, suction cups, thin pieces — `holds_for_lever` and `TipLoads`, what each tip carries on the spring its tree makes (ADR 0163, 0281, 0455) |
@@ -142,7 +143,7 @@ agent-link ──> core-edit, directories, serde, serde_json
 
 core-engine ──> core-pipeline, core-plate, core-analysis, core-format, core-geometry,
                core-joint, core-raster, core-slicer, core-supports, core-thumbnail,
-               core-volume, printer-profiles, rayon, meshoptimizer-rs,
+               core-volume, printer-profiles, scene-chitubox, rayon, meshoptimizer-rs,
                serde, serde_json, zip, jiff
 core-document ──> core-edit, core-engine, core-geometry, core-joint, core-mesh-io, core-plate, core-segment,
                core-slicer, core-supports, core-text, core-volume, printer-profiles, rayon, thiserror
@@ -174,6 +175,7 @@ core-joint ──> core-csg, core-geometry, rayon, serde
 core-plate ──> core-analysis, core-geometry, core-slicer, rayon
 core-slicer ──> core-geometry, i_overlay
 core-mesh-io ──> core-geometry, zip
+scene-chitubox ──> core-geometry, thiserror
 printer-profiles ──> (nothing in this workspace)
 core-geometry ──> (nothing in this workspace; rayon)
 ```
@@ -187,17 +189,16 @@ Only the front ends — the two binaries and `encrust-web` — may depend on gra
 Spanning core layers is what `core-pipeline` and `core-engine` are for, and each stays its own
 stage: `core-pipeline` is handed a mesh and its windows and writes a printable file (ADR 0127),
 `core-engine` is handed a plate and runs it down to that call (ADR 0174). Neither is a place to
-put what two callers merely happen to share. `core-mesh-io`, `core-slicer` and `core-volume`
-are peers and never reference each other. A new sliced-file format is a new `format-*` crate
-beside `format-goo`, depending on `core-format` and nothing else in the workspace; a format
-whose container is someone else's may take that container's crate with it, as the archive
-formats take `zip` (ADR 0148). `core-mesh-io` takes `zip` for the same container: it reads 3MF
-through it with `quick-xml`, refusing one whose directory claims a part larger than memory
-before reading any (ADR 0171, 0395). A new printer network protocol is a new `net-*` crate,
-taking the path of a file that is already written and depending on nothing in the workspace at
-all — not even on another `net-*` crate (ADR 0136). Where two of them have something in common,
-it is settled in `printer-link` above them by an enum over destinations, not by a crate under
-them (ADR 0182).
+put what two callers merely happen to share. `core-mesh-io`, `core-slicer` and `core-volume` are
+peers and never reference each other. A new sliced-file format is a new `format-*` crate beside
+`format-goo`, depending on `core-format` and nothing else in the workspace; a format whose
+container is someone else's may take that container's crate with it, as the archive formats take
+`zip` (ADR 0148). `core-mesh-io` takes `zip` for the same container: it reads 3MF through it with
+`quick-xml`, refusing one whose directory claims a part larger than memory before reading any
+(ADR 0171, 0395). A new printer network protocol is a new `net-*` crate, taking the path of a
+file that is already written and depending on nothing in the workspace at all — not even on
+another `net-*` crate (ADR 0136). Where two of them have something in common, it is settled in
+`printer-link` above them by an enum over destinations, not by a crate under them (ADR 0182).
 
 ## Why the graph is shaped this way
 
@@ -357,5 +358,4 @@ render/      wgpu resources and the frame they prepare, its pipelines, buffers a
 ```
 
 Scene and camera are plain data owned by `SlicerApp`; panels borrow them through
-`panels::Window`, one field per group. How a frame is
-drawn: `docs/design/viewport.md`.
+`panels::Window`, one field per group. How a frame is drawn: `docs/design/viewport.md`.

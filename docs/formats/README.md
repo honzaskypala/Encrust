@@ -32,5 +32,7 @@ covers the newer Anycubic archive (ADR 0361).
 `fdg.md` covers the `.fdg` of Voxelab's Chitu boards and `phz.md` the Sonic Mini's `.phz` beside it, `photons.md` the Photon S's `.photons`. `ctb-encrypted.md` covers the encrypted `.ctb`, read and written for the machines that take
 nothing else (ADR 0298). `resin-profiles.md` is not a sliced file but the resin profile another program exports,
 read and never written (ADR 0295).
+`chitubox.md` covers the project Chitubox saves, a plate rather than a sliced file, read and never
+written (ADR 0513).
 `encrust-project.md` covers our own `.encrust` project, which is not an external format and
 so records its shape rather than an argument with a specification.
