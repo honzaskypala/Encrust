@@ -7,12 +7,13 @@ use crate::tool_settings::ToolSettings;
 
 /// The crates a frame must belong to for the report to keep it; the rest are the standard
 /// library and the window's libraries, which say where a panic went, not where it came from.
-const OUR_CRATES: [&str; 6] = [
+const OUR_CRATES: [&str; 7] = [
     "encrust",
     "core_",
     "format_",
     "net_",
     "printer_",
+    "scene_",
     "web_engine",
 ];
 
@@ -107,6 +108,12 @@ mod tests {
         assert!(trimmed.contains("1: core_slicer::slice::layer\n             at crates/x.rs:2:2"));
         assert!(!trimmed.contains("begin_panic") && !trimmed.contains("winit"));
         assert!(trimmed.ends_with("(2 frames of other libraries left out)"));
+    }
+
+    #[test]
+    fn a_reader_of_another_slicers_scenes_is_encrusts_own() {
+        let crash = "panicked\n\n   0: scene_chitubox::read::parts\n   1: std::rt::lang_start";
+        assert!(trimmed_crash(crash).contains("scene_chitubox::read::parts"));
     }
 
     #[test]
