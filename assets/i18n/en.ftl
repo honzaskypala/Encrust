@@ -2542,6 +2542,9 @@ project-cannot-draw = cannot draw the project's picture
 project-cannot-write = cannot write the project { $path }
 project-write-lost = the thread writing the project stopped without finishing
 project-read-lost = the thread reading the scene stopped without finishing
+project-model-missing = The scene does not hold the model { $model } itself, and its file { $file } is neither where the scene says nor beside it.
+project-model-other = The file { $file } is not the model { $model } the scene was saved with.
+project-find-model = Find the file...
 project-unsaved = This plate has changes that are not in a project file.
 project-recovered = Restored the plate as Encrust last copied it; it is not saved yet.
 # $names lists support groups, comma separated. "Update to the saved profile" is the menu item under Save.

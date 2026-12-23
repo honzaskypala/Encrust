@@ -338,11 +338,11 @@ fn a_model_with_neither_mesh_nor_file_is_refused() {
     );
 }
 #[test]
-fn a_model_that_is_not_beside_its_scene_is_asked_for_by_name() {
+fn a_model_that_is_nowhere_is_asked_for_by_name() {
     let bytes = std::fs::read(SCENE.replace("cube.lys", "named.lyt")).expect("the fixture");
     let refused = super::super::read_from(std::io::Cursor::new(&bytes[..]));
     assert!(
-        matches!(&refused, Err(ProjectError::ModelNotBeside { file, .. }) if file == "open-cube.obj"),
+        matches!(&refused, Err(ProjectError::ModelNotFound { file, .. }) if file == "open-cube.obj"),
         "{:?}",
         refused.err()
     );
@@ -364,6 +364,47 @@ fn a_model_that_is_not_beside_its_scene_is_asked_for_by_name() {
     assert!(
         matches!(slanted, Err(ProjectError::OtherModel { .. })),
         "no support meets it"
+    );
+}
+
+#[test]
+fn a_model_is_looked_for_where_the_scene_says_and_then_beside_it() {
+    let file = std::fs::File::open(SCENE.replace("cube.lys", "named.lyt")).expect("the fixture");
+    let cube = std::fs::read(SCENE.replace("cube.lys", "open-cube.obj")).expect("its model");
+    let other = b"v 0 0 0\nv 9 0 0\nv 0 9 9\nf 1 2 3\n".to_vec();
+    let mut scene = Scene::open(file).expect("opens");
+    let mut models = scene.models()[..1].to_vec();
+    models[0].relative = Some("../open-cube.obj".to_owned());
+    let mut read = |there: Option<&Vec<u8>>, beside: Option<&Vec<u8>>| {
+        let asked = std::cell::RefCell::new(Vec::new());
+        let found = bodies(&mut scene, &models, &|name| {
+            asked.borrow_mut().push(name.to_owned());
+            (if name.starts_with("..") {
+                there
+            } else {
+                beside
+            })
+            .cloned()
+        });
+        (found.map(|_| ()), asked.into_inner())
+    };
+    let both = ["../open-cube.obj", "open-cube.obj"];
+
+    let (found, asked) = read(Some(&cube), Some(&other));
+    assert!(found.is_ok() && asked == both[..1], "{found:?} {asked:?}");
+    let (found, asked) = read(None, Some(&cube));
+    assert!(found.is_ok() && asked == both, "{found:?} {asked:?}");
+    let (found, _) = read(Some(&other), Some(&cube));
+    assert!(found.is_ok(), "another model is passed over: {found:?}");
+    let (found, _) = read(Some(&other), None);
+    assert!(
+        matches!(&found, Err(ProjectError::OtherModel { file, .. }) if file == both[0]),
+        "{found:?}"
+    );
+    let (found, _) = read(None, None);
+    assert!(
+        matches!(&found, Err(ProjectError::ModelNotFound { file, .. }) if file == both[0]),
+        "{found:?}"
     );
 }
 

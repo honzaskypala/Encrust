@@ -18,6 +18,8 @@ pub struct Model {
     pub mesh: String,
     /// The file it was read from, by its name alone, for a scene that keeps no mesh of it.
     pub file: Option<String>,
+    /// The way from the scene to that file, as `../bust.stl`, where the scene gives one.
+    pub relative: Option<String>,
     /// The size of the bounding box of its mesh before scale and rotation, mm.
     pub size: Option<Vec3>,
     /// Whether it is a plain box of that size, which Lychee makes itself and keeps no mesh of.

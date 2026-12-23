@@ -3,6 +3,7 @@
 
 use core_engine::project::{Project, digest};
 
+use super::missing::{Found, hold_back};
 use super::{Asking, captured, holds_unsaved_models, put_down, read};
 use crate::files::Handed;
 use crate::i18n::tr;
@@ -14,20 +15,23 @@ use crate::panels::Window;
 pub(super) struct Reading {
     job: Worker<anyhow::Result<Project>>,
     pub(super) file: Handed,
+    found: Vec<Found>,
     /// The digest of the plate it was asked to take the place of.
     before: u64,
 }
 
-/// Starts reading `file`, to stand in place of the plate as it is now.
-pub(super) fn start(window: &mut Window, file: Handed) {
-    let source = file.clone();
+/// Starts reading `file`, to stand in place of the plate as it is now; `found` are the files the
+/// user found for its models.
+pub(super) fn start(window: &mut Window, file: Handed, found: Vec<Found>) {
+    let (source, given) = (file.clone(), found.clone());
     let job = Worker::spawn(
-        move |_, _| read(&source),
+        move |_, _| read(&source, &given),
         || Err(anyhow::anyhow!(tr!("project-read-lost"))),
     );
     window.doc.project.reading = Some(Reading {
         job,
         file,
+        found,
         before: digest(&captured(window).manifest),
     });
 }
@@ -41,8 +45,21 @@ pub fn poll(window: &mut Window) -> bool {
     let Some(project) = reading.job.poll() else {
         return true;
     };
-    let Some(Reading { file, before, .. }) = window.doc.project.reading.take() else {
+    let Some(Reading {
+        file,
+        found,
+        before,
+        ..
+    }) = window.doc.project.reading.take()
+    else {
         return false;
+    };
+    let project = match project {
+        Ok(project) => Ok(project),
+        Err(error) => match hold_back(window, &file, found, error) {
+            Some(error) => Err(error),
+            None => return false,
+        },
     };
     let moved = digest(&captured(window).manifest) != before;
     if project.is_ok() && moved && holds_unsaved_models(window) {
@@ -67,7 +84,11 @@ mod tests {
         let mut window = parts.window();
         let mut project = captured(&window);
         project.manifest.plates.truncate(1);
-        start(&mut window, Handed::bytes("gone.lys", [].into()));
+        start(
+            &mut window,
+            Handed::bytes("gone.lys", [].into()),
+            Vec::new(),
+        );
         let reading = window.doc.project.reading.as_mut().expect("it has begun");
         reading.job = Worker::spawn(move |_, _| Ok(project), || Err(anyhow::anyhow!("lost")));
         window.doc.scene.add_plate();

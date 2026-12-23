@@ -77,7 +77,7 @@ fn lychee_scene() -> Handed {
 }
 
 /// Polls the scene being read until it ends, at most 10 s.
-fn finish_reading(window: &mut Window) {
+pub(super) fn finish_reading(window: &mut Window) {
     for _ in 0..1000 {
         if !reading::poll(window) {
             return;

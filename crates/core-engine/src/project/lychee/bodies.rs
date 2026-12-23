@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::io::{Cursor, Read, Seek};
+use std::iter;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -60,15 +61,32 @@ const SAME_SIZE_MM: f32 = 0.05;
 /// How near its model a contact is to be held by it, mm.
 const HELD_MM: f32 = 0.5;
 
-/// The model's own file, centred on its bounding box as a scene counts from there.
+/// The model's own file: where the scene says it lay, or else beside the scene. One that is
+/// another model is passed over for the next.
 fn from_file(model: &Model, beside: Beside<'_>) -> Result<Mesh, ProjectError> {
-    let file = (model.file.as_deref()).ok_or_else(|| ProjectError::ModelNotKept {
+    let name = (model.file.as_deref()).ok_or_else(|| ProjectError::ModelNotKept {
         model: model.name.clone(),
     })?;
-    let bytes = beside(file).ok_or_else(|| ProjectError::ModelNotBeside {
+    let file = model.relative.as_deref().unwrap_or(name);
+    let mut refused = ProjectError::ModelNotFound {
         model: model.name.clone(),
         file: file.to_owned(),
-    })?;
+    };
+    for place in iter::once(file).chain((file != name).then_some(name)) {
+        let Some(bytes) = beside(place) else {
+            continue;
+        };
+        match fitting(model, file, bytes) {
+            Ok(mesh) => return Ok(mesh),
+            Err(error) => refused = error,
+        }
+    }
+    Err(refused)
+}
+
+/// The mesh in `bytes` of `file`, centred on its bounding box as a scene counts from there, if it
+/// is the model the scene was made with.
+fn fitting(model: &Model, file: &str, bytes: Vec<u8>) -> Result<Mesh, ProjectError> {
     let path = Path::new(file);
     let extension = path.extension().unwrap_or_default().to_string_lossy();
     let loaded = loader_for_extension(&extension)?.read(ModelFile {

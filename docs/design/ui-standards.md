@@ -112,7 +112,8 @@ an unknown one is ignored. A setting applies as it changes: no Apply, no OK.
   holds what started it, and starting it writes no message (ADR 0263, 0482). A failure stays
   until put away, anything else four seconds once no job's card stands. A notice is
   coloured by its glyph and action only, never a stripe. A modal only asks what a second press cannot: closing unsaved work, renaming or
-  overwriting a profile, giving up the profiles that would not read.
+  overwriting a profile, giving up the profiles that would not read, where the file of a scene's
+  model is.
 - A value the window changed for the user is a `carried_row`, in `warn`, with the way back.
 - Every action is an `Action` in the key table, so menu, Find, tooltip and key sheet know it.
   Every painted control names itself and takes focus (ADR 0229); Esc closes the topmost.

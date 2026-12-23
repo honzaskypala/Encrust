@@ -95,6 +95,13 @@ impl Properties {
         let name = path.rsplit(['/', '\\']).next()?;
         (!name.is_empty()).then(|| name.to_owned())
     }
+
+    /// Lychee gives a whole path here where the model lay on another drive: that is none.
+    fn way(&self) -> Option<String> {
+        let way = self.relative.as_ref()?.replace('\\', "/");
+        let is_way = (way.split('/')).all(|part| !part.is_empty() && !part.contains(':'));
+        is_way.then_some(way)
+    }
 }
 
 #[derive(Default, Deserialize)]
@@ -264,6 +271,7 @@ impl Object {
         Model {
             name: self.name,
             file: self.properties.file(),
+            relative: self.properties.way(),
             size: self.dimension.map(Vec3::from),
             is_box: self.kind.as_deref() == Some("cube"),
             mended: self.repair.unwrap_or_default().fill_holes,
@@ -363,6 +371,39 @@ impl RawSupport {
             pillar_diameter_mm: tip.diameter,
             foot_diameter_mm: base.diameter,
             foot_thickness_mm: base.length,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_way_from_the_scene_is_one() {
+        let way = |relative: &str| {
+            let (hash, absolute) = (String::new(), None);
+            let relative = Some(relative.to_owned());
+            (Properties {
+                hash,
+                absolute,
+                relative,
+            })
+            .way()
+        };
+        assert_eq!(way("../bust.stl").as_deref(), Some("../bust.stl"));
+        assert_eq!(
+            way("..\\parts\\bust.stl").as_deref(),
+            Some("../parts/bust.stl")
+        );
+        for whole in [
+            "/bust.stl",
+            "C:\\bust.stl",
+            "../../C:\\bust.stl",
+            "\\\\host\\bust.stl",
+            "",
+        ] {
+            assert_eq!(way(whole), None, "{whole}");
         }
     }
 }

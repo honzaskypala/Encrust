@@ -15,9 +15,11 @@ Part of [what Encrust can do](../features.md).
   model as far from the middle of your printer's plate as it stood from the middle of its own, its
   cavity and holes, and its supports, which you can edit as any others. Lychee's braces are replaced
   by Encrust's own, and your printer and resin stay as chosen. It opens as an unsaved project, so
-  Save asks for a name and the scene is never written over. A `.lyt` keeps no models: put their
-  files next to it, or in a browser pick them together with it. Its cavities are hollowed as it
-  opens, which can take several seconds; a notice shows it and can cancel it.
+  Save asks for a name and the scene is never written over. A `.lyt` keeps no models: their
+  files are looked for where the scene says they lay from it, then next to it, and one found in
+  neither place you are asked to find; the others are then looked for in its folder too. In a browser
+  pick them together with the scene. Its cavities are hollowed as it opens, which can take several
+  seconds; a notice shows it and can cancel it.
 - **Double-click an `.encrust` project** to open it in Encrust: after the macOS app, the Windows
   installer or Store copy, or the `.deb` is installed. On macOS an open window takes the project,
   and a drop on the Dock icon or `open` does the same. On Windows and Linux it opens in a window of

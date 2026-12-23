@@ -59,6 +59,17 @@ pub fn read_beside(directory: &Path, name: &str) -> Option<Vec<u8>> {
     within.then(|| std::fs::read(directory.join(name)).ok())?
 }
 
+/// A file named by its way from `directory`, which may lead out of it by `..`.
+///
+/// For a file whose content is checked against what names it: anything else is [`read_beside`].
+/// A name with a root, a drive or a share is never read.
+pub fn read_relative(directory: &Path, name: &str) -> Option<Vec<u8>> {
+    let name = Path::new(name);
+    let relative =
+        (name.components()).all(|part| !matches!(part, Component::RootDir | Component::Prefix(_)));
+    relative.then(|| std::fs::read(directory.join(name)).ok())?
+}
+
 /// Picks a loader by file extension, case-insensitively.
 pub fn loader_for_extension(extension: &str) -> Result<Box<dyn MeshLoader>, MeshIoError> {
     let extension = extension.to_ascii_lowercase();
@@ -96,6 +107,14 @@ mod tests {
     #[test]
     fn a_name_climbing_out_of_the_directory_is_not_read() {
         assert!(read_beside(fixtures(), "../../Cargo.toml").is_none());
+    }
+
+    #[test]
+    fn a_relative_name_climbs_but_never_starts_from_a_root() {
+        assert!(read_relative(fixtures(), "../../Cargo.toml").is_some());
+        assert!(read_relative(fixtures(), "textured_quad.obj").is_some());
+        let absolute = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
+        assert!(read_relative(fixtures(), absolute).is_none());
     }
 
     #[test]

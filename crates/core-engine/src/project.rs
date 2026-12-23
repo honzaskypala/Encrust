@@ -55,7 +55,7 @@ pub const OPENS: [&str; 3] = [
     scene_lychee::EXTENSIONS[1],
 ];
 
-/// The bytes of a file lying next to the one being read, by its name; `None` where none does.
+/// The bytes of a file by its way from the one being read, `../bust.stl`; `None` where none lies there.
 pub type Beside<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
 
 /// How much of a file tells a Lychee scene from a project.
@@ -181,11 +181,13 @@ pub enum ProjectError {
     BadMesh { name: String },
     #[error(transparent)]
     Lychee(#[from] scene_lychee::LycheeError),
-    #[error("the scene keeps no mesh of {model}, only the name of its file: put {file} beside it")]
-    ModelNotBeside { model: String, file: String },
+    #[error(
+        "the scene keeps no mesh of {model}, and its file is neither at {file} from the scene nor beside it"
+    )]
+    ModelNotFound { model: String, file: String },
     #[error("the scene does not keep the shape of {model}: save it in Lychee as a .lys")]
     ModelNotKept { model: String },
-    #[error("{file} beside the scene is not the {model} the scene was made with")]
+    #[error("the file found for {file} is not the {model} the scene was made with")]
     OtherModel { model: String, file: String },
     #[error(transparent)]
     Model(#[from] core_mesh_io::MeshIoError),
@@ -677,12 +679,12 @@ pub fn read_with<R: Read + Seek>(
     })
 }
 
-/// Reads a project back from a file at `path`, what it names from the same directory.
+/// Reads a project back from a file at `path`, what it names by its way from the same directory.
 pub fn load(path: &Path) -> Result<Project, ProjectError> {
     let file = std::fs::File::open(path)?;
     let directory = path.parent().unwrap_or(Path::new("."));
     read_with(std::io::BufReader::new(file), &|name| {
-        core_mesh_io::read_beside(directory, name)
+        core_mesh_io::read_relative(directory, name)
     })
 }
 

@@ -31,9 +31,11 @@ they already make.
   braces tie to it, and a lone tall trunk has nothing else to be tied to.
 - The cavity is kept as stored, and the holes are drilled again from their places. Its blockers
   become the balls and rods Encrust has, so hollowing again keeps the same parts solid.
-- A model a `.lyt` names is read by `core-mesh-io` from beside the scene, by its name alone: the
-  path is the machine's that saved it, and following one a file gives could read anything. One of
-  another size than the scene records, or that most supports miss, is refused. It is mended where
+- A model a `.lyt` names is read by `core-mesh-io` from its `relative` path, else from beside the
+  scene by its name, else from the file the window asks the user for. The relative path may climb
+  out of the scene's folder, as authors keep one model for scenes of several scales; an absolute
+  one, a drive or a share is never followed. One of another size than the scene records, or that
+  most supports miss, is refused, so another file a path leads to is never shown. It is mended where
   Lychee mended it, and hollowed here to the wall the scene asks for.
 - Copies of a model share one mesh and one shell.
 - The window reads a scene on a thread of its own, since a `.lyt` is hollowed on the way in; a

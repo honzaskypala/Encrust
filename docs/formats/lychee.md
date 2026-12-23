@@ -39,7 +39,8 @@ stored centred on its bounding box, in millimetres, before scale and rotation. A
 same frame and faces inwards, so its signed volume is negative.
 
 For a `.lyt` the object's `properties.absolute` and `properties.relative` are the path of the
-model's file on the machine that saved it, with that machine's separators. `center` is the middle of
+model's file on the machine that saved it, with that machine's separators; `relative` counts from
+the scene, and holds a whole path where the model lay on another drive. `center` is the middle of
 its bounding box in the file's own coordinates, which the mesh is moved by, and `dimension` the size
 of the box before scale. `repair.fillHoles` says that Lychee closed the holes of the surface when it
 read it. Objects with one `properties.hash` are copies of one model. An object whose `type` is
@@ -127,7 +128,7 @@ mesh out. Such a scene is refused, not read.
 | buttresses | trees with no tip, as Encrust's own are |
 | braces | left out; the bracing of each group is on where the scene had any, at their commonest width |
 | sizes of supports | a support group for each distinct set, named `Lychee N` |
-| a model a `.lyt` names | read from beside the scene, refused when its size is not `dimension` or most supports miss it |
+| a model a `.lyt` names | read from `relative`, else from beside the scene; one whose size is not `dimension` or that most supports miss is passed over |
 | cavity | kept as stored; hollowed again to a wall of `outer` where a `.lyt` keeps none |
 | holes | drilled again, round or square, without plugs |
 | hollow blockers | balls and rods; a box is a row of rods, a cylinder the box around it |

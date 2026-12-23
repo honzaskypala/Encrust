@@ -67,6 +67,12 @@ impl Handed {
         })
     }
 
+    pub fn read(&self) -> io::Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        self.reader()?.read_to_end(&mut bytes)?;
+        Ok(bytes)
+    }
+
     pub fn text(&self) -> io::Result<String> {
         let mut text = String::new();
         self.reader()?.read_to_string(&mut text)?;
@@ -103,6 +109,8 @@ pub enum Wanted {
     /// a decision about which kind of file it is.
     ModelOrProject,
     Project,
+    /// The file of a model a scene only names, which was not found.
+    SceneModel,
     /// A machine kept and put under the plate, from the File menu.
     PrinterProfile,
     /// A resin kept on the machine in hand and printed with, from the File menu.
@@ -130,6 +138,7 @@ impl Wanted {
                 (tr!("filter-project-or-scene"), &PROJECTS),
             ],
             Self::Project => vec![(tr!("filter-project-or-scene"), &PROJECTS)],
+            Self::SceneModel => vec![(tr!("filter-mesh"), &MESHES)],
             Self::PrinterProfile => vec![(tr!("filter-printer-profile"), &["toml"])],
             Self::ResinProfile | Self::Profile(printer_profiles::Kind::Resin) => {
                 vec![(tr!("filter-resin"), &RESIN_SOURCES)]

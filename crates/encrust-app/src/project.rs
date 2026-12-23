@@ -5,6 +5,7 @@
 //! `core_engine::project`. What the window converts to and from it is `state`.
 
 pub mod inserted;
+pub mod missing;
 pub mod reading;
 pub mod state;
 pub mod writing;
@@ -12,7 +13,7 @@ pub mod writing;
 use std::path::PathBuf;
 
 use anyhow::Context as _;
-use core_engine::project::{EXTENSION, Project, digest, load, newer_at, read_with};
+use core_engine::project::{EXTENSION, Project, ProjectError, digest, newer_at, read_with};
 
 use crate::files::{self, Handed, Wanted};
 use crate::i18n::tr;
@@ -44,6 +45,8 @@ pub struct Opened {
     writing: Option<writing::Writing>,
     /// The scene of another program being read, off the drawing thread too.
     reading: Option<reading::Reading>,
+    /// The scene waiting for the user to find the file of a model.
+    missing: Option<missing::Missing>,
 }
 
 /// What the window is about to do to a plate nobody has written down.
@@ -93,9 +96,10 @@ impl Opened {
         Some(files::file_name(self.reading.as_ref()?.file.path()))
     }
 
-    /// Forgets the scene being read, and the plate stays.
+    /// Forgets the scene being read or waiting for a file, and the plate stays.
     pub fn stop_reading(&mut self) {
         self.reading = None;
+        self.missing = None;
     }
 }
 
@@ -154,9 +158,9 @@ fn holds_unsaved_models(window: &Window) -> bool {
 fn open_now(window: &mut Window, file: &Handed) {
     window.doc.project.stop_reading();
     if files::has_extension(file.path(), &[EXTENSION]) {
-        put_down(window, file, read(file));
+        put_down(window, file, read(file, &[]));
     } else {
-        reading::start(window, file.clone());
+        reading::start(window, file.clone(), Vec::new());
     }
 }
 
@@ -173,13 +177,12 @@ fn put_down(window: &mut Window, file: &Handed, read: anyhow::Result<Project>) {
     window.doc.project.saved = is_ours.then(|| digest(&captured(window).manifest));
 }
 
-fn read(file: &Handed) -> anyhow::Result<Project> {
-    let read = match file {
-        Handed::Path(path) => load(path),
-        Handed::Bytes { bytes, .. } => {
-            read_with(std::io::Cursor::new(&bytes[..]), &|name| file.beside(name))
-        }
-    };
+/// Reads `file`, taking the models a scene only names from `found` or from where they lie.
+fn read(file: &Handed, found: &[missing::Found]) -> anyhow::Result<Project> {
+    let read = file
+        .reader()
+        .map_err(ProjectError::from)
+        .and_then(|source| read_with(source, &|name| missing::bytes_of(file, found, name)));
     read.map_err(anyhow::Error::new).with_context(|| {
         tr!(
             "project-cannot-open",
@@ -266,7 +269,7 @@ fn follow_profiles(window: &mut Window) {
 /// `belonged` to, so Save writes there and closing asks first. Answers whether it read.
 pub fn recover(window: &mut Window, copy: &std::path::Path, belonged: Option<PathBuf>) -> bool {
     let copy = Handed::Path(copy.to_path_buf());
-    if take_in(window, &copy, read(&copy)).is_none() {
+    if take_in(window, &copy, read(&copy, &[])).is_none() {
         return false;
     }
     window.doc.project.path = belonged;
