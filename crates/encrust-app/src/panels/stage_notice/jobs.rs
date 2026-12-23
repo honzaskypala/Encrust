@@ -116,7 +116,7 @@ fn opening(stack: &mut Stack, window: &mut Window) {
     let shown = (window.doc.project.reading())
         .map(|name| Running::of(tr!("notice-opening-scene", name = name), None));
     if job_card(stack, "scene-opening", shown) {
-        window.doc.project.stop_reading();
+        window.doc.project.skip_reading();
     }
 }
 

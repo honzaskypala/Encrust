@@ -45,7 +45,7 @@ fn stand_on(window: &mut Window, id: &str) {
 }
 
 /// The plate as a project file handed over in memory, as a drop or a browser hands it.
-fn saved(window: &Window) -> Handed {
+pub(super) fn saved(window: &Window) -> Handed {
     let mut bytes = Cursor::new(Vec::new());
     core_engine::project::write_to(&mut bytes, &captured(window))
         .expect("a project in memory writes");
@@ -69,7 +69,7 @@ fn opened(saved_on: &str, yours: &[&str], working_on: &str) -> Parts {
 }
 
 /// A Chitubox project of two cubes.
-fn chitubox_scene() -> Handed {
+pub(super) fn chitubox_scene() -> Handed {
     Handed::Path(PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../scene-chitubox/tests/fixtures/cube.chitubox"
@@ -77,7 +77,7 @@ fn chitubox_scene() -> Handed {
 }
 
 /// Polls the scene being read until it ends, at most 10 s.
-fn finish_reading(window: &mut Window) {
+pub(super) fn finish_reading(window: &mut Window) {
     for _ in 0..1000 {
         if !reading::poll(window) {
             return;
@@ -218,7 +218,7 @@ fn a_project_dropped_on_a_plate_without_models_opens_at_once() {
     );
 }
 
-fn plate_of_one_box() -> Parts {
+pub(super) fn plate_of_one_box() -> Parts {
     let mut parts = Parts::of(Doc::default(), Tool::Supports);
     parts.doc.scene = scene_of_boxes(&[(Vec3::ZERO, Vec3::ONE)]);
     parts

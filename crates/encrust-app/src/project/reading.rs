@@ -3,23 +3,40 @@
 
 use core_engine::project::{Project, digest};
 
+use super::adding::{self, Spot};
 use super::{Asking, captured, holds_unsaved_models, put_down, read};
 use crate::files::Handed;
 use crate::i18n::tr;
 use crate::job::Worker;
 use crate::panels::Window;
 
+/// Where a scene goes once it has been read.
+#[derive(Debug, Clone)]
+pub(super) enum Place {
+    /// In place of everything in hand.
+    Instead,
+    /// Beside the models in hand.
+    Beside(Spot),
+}
+
 /// A scene on its way onto the plate.
 #[derive(Debug)]
 pub(super) struct Reading {
     job: Worker<anyhow::Result<Project>>,
     pub(super) file: Handed,
-    /// The digest of the plate it was asked to take the place of.
+    place: Place,
+    /// The digest of the plate as it was when the scene was asked for.
     before: u64,
 }
 
-/// Starts reading `file`, to stand in place of the plate as it is now.
-pub(super) fn start(window: &mut Window, file: Handed) {
+impl Reading {
+    pub(super) fn into_scene(self) -> (Handed, Place) {
+        (self.file, self.place)
+    }
+}
+
+/// Starts reading `file`, to stand where `place` says.
+pub(super) fn start(window: &mut Window, file: Handed, place: Place) {
     let source = file.clone();
     let job = Worker::spawn(
         move |_, _| read(&source),
@@ -28,29 +45,45 @@ pub(super) fn start(window: &mut Window, file: Handed) {
     window.doc.project.reading = Some(Reading {
         job,
         file,
+        place,
         before: digest(&captured(window).manifest),
     });
 }
 
-/// Puts a scene that has been read in the plate's place, asking first about models put there
-/// meanwhile. Answers whether one is still being read.
+/// Puts a scene that has been read where it goes, asking first about models put meanwhile where it
+/// takes their place, and goes on to the next. Answers whether one is still to be read.
 pub fn poll(window: &mut Window) -> bool {
-    let Some(reading) = &mut window.doc.project.reading else {
+    // What is asked may put another project in the plate's place, which a scene then joins.
+    if window.doc.project.asking.is_some() {
         return false;
+    }
+    let Some(reading) = &mut window.doc.project.reading else {
+        return adding::next(window);
     };
     let Some(project) = reading.job.poll() else {
         return true;
     };
-    let Some(Reading { file, before, .. }) = window.doc.project.reading.take() else {
+    let Some(Reading {
+        file,
+        place,
+        before,
+        ..
+    }) = window.doc.project.reading.take()
+    else {
         return false;
     };
-    let moved = digest(&captured(window).manifest) != before;
-    if project.is_ok() && moved && holds_unsaved_models(window) {
-        window.doc.project.asking = Some(Asking::Open(file));
-    } else {
-        put_down(window, &file, project);
+    match place {
+        Place::Beside(spot) => adding::join(window, &file, project, &spot),
+        Place::Instead => {
+            let moved = digest(&captured(window).manifest) != before;
+            if project.is_ok() && moved && holds_unsaved_models(window) {
+                window.doc.project.asking = Some(Asking::Open(file));
+            } else {
+                put_down(window, &file, project);
+            }
+        }
     }
-    false
+    adding::next(window)
 }
 
 #[cfg(test)]
@@ -67,7 +100,11 @@ mod tests {
         let mut window = parts.window();
         let mut project = captured(&window);
         project.manifest.plates.truncate(1);
-        start(&mut window, Handed::bytes("gone.chitubox", [].into()));
+        start(
+            &mut window,
+            Handed::bytes("gone.chitubox", [].into()),
+            Place::Instead,
+        );
         let reading = window.doc.project.reading.as_mut().expect("it has begun");
         reading.job = Worker::spawn(move |_, _| Ok(project), || Err(anyhow::anyhow!("lost")));
         window.doc.scene.add_plate();

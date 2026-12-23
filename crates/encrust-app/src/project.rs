@@ -4,6 +4,7 @@
 //! The format itself — the manifest, the mesh blobs and their (de)serialisation — is
 //! `core_engine::project`. What the window converts to and from it is `state`.
 
+pub mod adding;
 pub mod inserted;
 pub mod reading;
 pub mod state;
@@ -44,6 +45,7 @@ pub struct Opened {
     writing: Option<writing::Writing>,
     /// The scene of another program being read, off the drawing thread too.
     reading: Option<reading::Reading>,
+    adding: adding::Adding,
 }
 
 /// What the window is about to do to a plate nobody has written down.
@@ -93,9 +95,20 @@ impl Opened {
         Some(files::file_name(self.reading.as_ref()?.file.path()))
     }
 
-    /// Forgets the scene being read, and the plate stays.
+    /// Forgets the scene being read, and the plate stays; those after it are still read.
+    pub fn skip_reading(&mut self) {
+        self.reading = None;
+    }
+
+    /// Forgets the scenes being read or waiting for their turn, and the plate stays.
     pub fn stop_reading(&mut self) {
         self.reading = None;
+        self.adding = adding::Adding::default();
+    }
+
+    /// Whether a scene has still to land on the plate.
+    pub fn is_adding(&self) -> bool {
+        self.reading.is_some() || self.adding.is_waiting()
     }
 }
 
@@ -150,13 +163,13 @@ fn holds_unsaved_models(window: &Window) -> bool {
     !window.doc.scene.is_empty() && is_dirty(window)
 }
 
-/// Opens a project over whatever the window was holding.
+/// Opens a project over whatever the window was holding; scenes still to be added join it.
 fn open_now(window: &mut Window, file: &Handed) {
-    window.doc.project.stop_reading();
+    adding::make_way(window);
     if files::has_extension(file.path(), &[EXTENSION]) {
         put_down(window, file, read(file));
     } else {
-        reading::start(window, file.clone());
+        reading::start(window, file.clone(), reading::Place::Instead);
     }
 }
 

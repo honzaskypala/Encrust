@@ -17,6 +17,9 @@ Part of [what Encrust can do](../features.md).
   asks for a name and the file is never written over. A plate full of supports can take several
   seconds to open; a notice shows it and can cancel it. On macOS the installed app is also offered
   for one in Finder, under Open With.
+- Drop several Chitubox projects at once, or add one with **Add model**: their models join those you
+  have, on free room of the plate, and nothing is closed. Giving up one leaves the others to open.
+  Only **Open project** puts one in place of your work.
 - **Double-click an `.encrust` project** to open it in Encrust: after the macOS app, the Windows
   installer or Store copy, or the `.deb` is installed. On macOS an open window takes the project,
   and a drop on the Dock icon or `open` does the same. On Windows and Linux it opens in a window of

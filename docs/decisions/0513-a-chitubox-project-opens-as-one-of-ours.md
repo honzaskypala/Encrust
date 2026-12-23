@@ -34,6 +34,9 @@ and the browser open one through the call they already make.
   project of ours still builds nothing (ADR 0191).
 - macOS offers the window for one under *Open With*, by its extension and as an alternate, so
   Chitubox stays the program a double-click opens. Windows and Linux register nothing for it.
+- Only Open project puts one in place of the work in hand. Dropped, added or handed over by the
+  system, they join it as models do: on the plate in front, on free room. They are read in turn, so
+  one that fails or is given up takes no other with it.
 - It is only ever read. Saving asks for a name, and no project is written over it.
 
 ## Consequences

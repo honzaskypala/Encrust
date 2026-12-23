@@ -34,7 +34,10 @@ pub fn held_up(doc: &Doc, tools: &Tools, machine: &Machine) -> Option<String> {
 
 /// Whether a job that will land on the plate is running.
 pub fn busy(doc: &Doc, tools: &Tools, machine: &Machine) -> bool {
-    tool_busy(doc, tools) || doc.imports.is_busy() || machine.slicing.job.is_some()
+    tool_busy(doc, tools)
+        || doc.imports.is_busy()
+        || doc.project.is_adding()
+        || machine.slicing.job.is_some()
 }
 
 /// Whether a tool's job that will change a model on the plate is running.

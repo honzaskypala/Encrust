@@ -190,7 +190,7 @@ pub const PICTURES: [&str; 5] = ["png", "jpg", "jpeg", "bmp", "tga"];
 pub const PROJECTS: [&str; 2] = core_engine::project::OPENS;
 
 /// The scenes of another slicer: they open as projects, and are looked for among models too.
-const SCENES: [&str; PROJECTS.len() - 1] = [PROJECTS[1]];
+pub const SCENES: [&str; PROJECTS.len() - 1] = [PROJECTS[1]];
 
 /// What a model is read from: a mesh, or a sliced file built back into one (ADR 0294).
 pub const MODELS: [&str; MESHES.len() + crate::sliced::EXTENSIONS.len()] =
