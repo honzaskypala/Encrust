@@ -460,6 +460,26 @@ fn a_hole_a_search_chose_is_carried_through_the_wall_of_the_shell() {
 }
 
 #[test]
+fn a_hole_goes_through_the_wall_as_thick_as_it_is_in_a_scaled_model() {
+    for scale in [0.5, 7.5] {
+        let mut hollow = ModelHollow::default();
+        hollow.take(shell(
+            Mat3::from_diagonal(Vec3::splat(scale)),
+            hollow.asking(&HollowSettings::default()),
+        ));
+        let (mesh, shallow) = (lid(), drain_tool(0.2, 0.05));
+        let bvh = Bvh::build(&mesh);
+        hollow.add_hole(hole_at(&mesh, &bvh, Vec3::ZERO, shallow).expect("the lid has faces"));
+        // On the plate, 2 mm of wall and two voxels of 0.2 mm past it.
+        let printed_mm = hollow.cut().0[0].depth_mm * scale;
+        assert!(
+            (printed_mm - 2.4).abs() < 1e-3,
+            "2.4 mm deep on the plate at {scale}, got {printed_mm}"
+        );
+    }
+}
+
+#[test]
 fn a_hole_drilled_into_a_solid_model_asks_for_a_wall_around_it() {
     let asked = HollowSettings::default();
     let mut hollow = ModelHollow::default();

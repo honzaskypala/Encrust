@@ -1,7 +1,7 @@
 use std::ops::Range;
 use std::sync::{Arc, Weak};
 
-use core_geometry::{Bvh, Mat3, Mesh, Ray, Scalar, Transform, Vec3, cylinder};
+use core_geometry::{Bvh, Mat3, Mesh, Ray, Scalar, Transform, Vec3, cylinder, smallest_scale};
 
 use crate::keep_solid::{first_crossed, rod_on, walled_by};
 use crate::{
@@ -556,7 +556,12 @@ impl ModelHollow {
 
     fn pierced(&self, holes: &[DrainHole]) -> Vec<DrainHole> {
         match self.built.as_ref() {
-            Some(built) => pierce(holes, built.settings.thickness_mm, built.voxel_mm),
+            // The wall is measured on the plate, a hole in the model's own space.
+            Some(built) => {
+                let smallest = smallest_scale(built.shape);
+                let wall_mm = built.settings.thickness_mm / smallest;
+                pierce(holes, wall_mm, built.voxel_mm / smallest)
+            }
             None => holes.to_vec(),
         }
     }
