@@ -127,9 +127,10 @@ impl Wanted {
     pub fn filters(self) -> Vec<(String, &'static [&'static str])> {
         match self {
             Self::Model => vec![
-                (tr!("filter-model"), &MODELS),
+                (tr!("filter-model"), &MODELS_AND_SCENES),
                 (tr!("filter-mesh"), &MESHES),
                 (tr!("filter-sliced"), &crate::sliced::EXTENSIONS),
+                (tr!("filter-scene"), &SCENES),
             ],
             Self::ModelOrProject => vec![
                 (tr!("filter-model-or-project"), &OPENABLE),
@@ -194,9 +195,15 @@ pub const PICTURES: [&str; 5] = ["png", "jpg", "jpeg", "bmp", "tga"];
 /// scenes of another slicer that open as one.
 pub const PROJECTS: [&str; 3] = core_engine::project::OPENS;
 
+/// The scenes of another slicer: they open as projects, and are looked for among models too.
+const SCENES: [&str; PROJECTS.len() - 1] = [PROJECTS[1], PROJECTS[2]];
+
 /// What a model is read from: a mesh, or a sliced file built back into one (ADR 0294).
 pub const MODELS: [&str; MESHES.len() + crate::sliced::EXTENSIONS.len()] =
     joined(MESHES, crate::sliced::EXTENSIONS);
+
+/// What the dialog for a model lets through.
+const MODELS_AND_SCENES: [&str; MODELS.len() + SCENES.len()] = joined(MODELS, SCENES);
 
 /// What the plate can be filled from in one dialog: a model or a project.
 pub const OPENABLE: [&str; MODELS.len() + PROJECTS.len()] = joined(MODELS, PROJECTS);
@@ -409,6 +416,14 @@ mod tests {
                 "Project or Lychee scene"
             ]
         );
+    }
+
+    #[test]
+    fn a_dialog_for_a_model_offers_the_scenes_of_another_slicer() {
+        for name in ["bust.lys", "bust.LYT"] {
+            assert!(Wanted::Model.takes(Path::new(name)), "{name}");
+        }
+        assert!(!Wanted::Model.takes(Path::new("plate.encrust")));
     }
 
     #[test]
