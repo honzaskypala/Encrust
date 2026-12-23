@@ -1,4 +1,4 @@
-//! A Chitubox project taken as one of Encrust's (ADR 0513); what is read, and in what space, is
+//! A Chitubox project taken as one of Encrust's (ADR 0517); what is read, and in what space, is
 //! in `docs/formats/chitubox.md`.
 
 mod feet;

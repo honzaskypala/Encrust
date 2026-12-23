@@ -33,6 +33,6 @@ covers the newer Anycubic archive (ADR 0361).
 nothing else (ADR 0298). `resin-profiles.md` is not a sliced file but the resin profile another program exports,
 read and never written (ADR 0295).
 `chitubox.md` covers the project Chitubox saves, a plate rather than a sliced file, read and never
-written (ADR 0513).
+written (ADR 0517).
 `encrust-project.md` covers our own `.encrust` project, which is not an external format and
 so records its shape rather than an argument with a specification.
