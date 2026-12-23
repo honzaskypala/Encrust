@@ -4,6 +4,7 @@
 //! The format itself — the manifest, the mesh blobs and their (de)serialisation — is
 //! `core_engine::project`. What the window converts to and from it is `state`.
 
+pub mod adding;
 pub mod inserted;
 pub mod missing;
 pub mod reading;
@@ -47,6 +48,7 @@ pub struct Opened {
     reading: Option<reading::Reading>,
     /// The scene waiting for the user to find the file of a model.
     missing: Option<missing::Missing>,
+    adding: adding::Adding,
 }
 
 /// What the window is about to do to a plate nobody has written down.
@@ -96,10 +98,26 @@ impl Opened {
         Some(files::file_name(self.reading.as_ref()?.file.path()))
     }
 
-    /// Forgets the scene being read or waiting for a file, and the plate stays.
+    /// Forgets the scene being read, and the plate stays; those after it are still read.
+    pub fn skip_reading(&mut self) {
+        self.reading = None;
+    }
+
+    /// Forgets the scenes being read, waiting for a file or for their turn, and the plate stays.
     pub fn stop_reading(&mut self) {
         self.reading = None;
         self.missing = None;
+        self.adding = adding::Adding::default();
+    }
+
+    /// Whether no scene is being read or waits for a file.
+    fn is_idle(&self) -> bool {
+        self.reading.is_none() && self.missing.is_none()
+    }
+
+    /// Whether a scene has still to land on the plate.
+    pub fn is_adding(&self) -> bool {
+        !self.is_idle() || self.adding.is_waiting()
     }
 }
 
@@ -154,13 +172,13 @@ fn holds_unsaved_models(window: &Window) -> bool {
     !window.doc.scene.is_empty() && is_dirty(window)
 }
 
-/// Opens a project over whatever the window was holding.
+/// Opens a project over whatever the window was holding; scenes still to be added join it.
 fn open_now(window: &mut Window, file: &Handed) {
-    window.doc.project.stop_reading();
+    adding::make_way(window);
     if files::has_extension(file.path(), &[EXTENSION]) {
         put_down(window, file, read(file, &[]));
     } else {
-        reading::start(window, file.clone(), Vec::new());
+        reading::start(window, file.clone(), Vec::new(), reading::Place::Instead);
     }
 }
 

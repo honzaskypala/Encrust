@@ -331,10 +331,12 @@ impl SlicerApp {
     }
 }
 
-/// Opens a file as whatever it turns out to be: a project onto the plate, a sliced file
-/// to look at, or a model. What a drop and the one Open button both go through.
+/// Opens a file as whatever it turns out to be: a project in place of the plate, a sliced file
+/// to look at, or a model or a scene beside those in hand. A drop and the Open button do this.
 pub fn open_by_what_it_is(window: &mut Window, file: Handed) {
-    if crate::files::has_extension(file.path(), &crate::files::PROJECTS) {
+    if crate::files::has_extension(file.path(), &crate::files::SCENES) {
+        project::adding::add(window, file);
+    } else if crate::files::has_extension(file.path(), &crate::files::PROJECTS) {
         project::open(window, &file);
     } else if core_pipeline::reads_sliced_file(file.path()) {
         use anyhow::Context as _;
@@ -381,7 +383,8 @@ impl SlicerApp {
             return false;
         }
         self.take_files(ctx);
-        let working = self.poll_jobs(ctx);
+        let mut working = self.poll_jobs(ctx);
+        working |= project::reading::poll(&mut self.window());
         self.machine.agents.poll();
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(mut link) = self.link.take() {
@@ -508,8 +511,7 @@ impl eframe::App for SlicerApp {
         }
         self.hand_written_file_to_the_network();
         let exporting = self.machine.exporting.poll(&mut self.machine.status);
-        let reading = project::reading::poll(&mut self.window());
-        if exporting | reading | project::writing::poll(ui.ctx(), &mut self.window()) {
+        if exporting | project::writing::poll(ui.ctx(), &mut self.window()) {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(100));
         }

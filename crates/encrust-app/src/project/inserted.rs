@@ -10,16 +10,26 @@ use crate::supports::{SupportGroup, SupportTool};
 /// Puts every object of `project` on the scene's active plate beside what stands, under fresh
 /// ids where theirs are taken, its support groups joined to the window's by name. Answers the ids.
 pub fn insert(project: Project, scene: &mut Scene, supports: &mut SupportTool) -> Vec<ObjectId> {
+    let active = scene.active_plate();
+    insert_on(project, scene, supports, |_| active)
+}
+
+/// [`insert`], each object on the plate `onto` answers for the one it stood on.
+pub(super) fn insert_on(
+    project: Project,
+    scene: &mut Scene,
+    supports: &mut SupportTool,
+    onto: impl Fn(u32) -> u32,
+) -> Vec<ObjectId> {
     let Project {
         manifest, models, ..
     } = project;
     let plate = &manifest.supports;
     let joined = join_groups(&plate.groups, supports);
     let raft = plate.raft.filter(|raft| *raft != supports.raft);
-    let active = scene.active_plate();
     let objects: Vec<ObjectState> = (manifest.objects.into_iter())
         .map(|mut state| {
-            state.plate = active;
+            state.plate = onto(state.plate);
             regroup(&mut state, &joined, &plate.groups, &supports.table());
             state.own_raft = state.own_raft.or(raft);
             state

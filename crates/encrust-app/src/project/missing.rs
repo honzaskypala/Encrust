@@ -6,7 +6,8 @@ use std::path::Path;
 use core_engine::project::ProjectError;
 use core_mesh_io::{read_beside, read_relative};
 
-use super::{put_down, reading};
+use super::reading::{self, Place};
+use super::{adding, put_down};
 use crate::files::{self, Handed};
 use crate::i18n::tr;
 use crate::panels::Window;
@@ -28,17 +29,24 @@ pub(super) struct Missing {
     question: String,
     /// What was found before, for the other models of the scene.
     found: Vec<Found>,
+    place: Place,
     /// Why the scene does not open, said when the user gives it up.
     error: anyhow::Error,
     /// The dialog is open.
     asked: bool,
 }
 
+impl Missing {
+    pub(super) fn into_scene(self) -> (Handed, Place) {
+        (self.scene, self.place)
+    }
+}
+
 /// Holds `scene` back when `error` is about a file the user can find; any other is handed back.
 pub(super) fn hold_back(
     window: &mut Window,
     scene: &Handed,
-    found: Vec<Found>,
+    (found, place): (Vec<Found>, Place),
     error: anyhow::Error,
 ) -> Option<anyhow::Error> {
     let (name, question) = match error.downcast_ref() {
@@ -65,6 +73,7 @@ pub(super) fn hold_back(
         name,
         question,
         found,
+        place,
         error,
         asked: false,
     });
@@ -98,10 +107,14 @@ pub fn ask(window: &mut Window) {
     give_up(window);
 }
 
-/// Leaves the plate as it is and says why the scene did not open.
-fn give_up(window: &mut Window) {
-    if let Some(missing) = window.doc.project.missing.take() {
-        put_down(window, &missing.scene, Err(missing.error));
+/// Leaves the plate as it is and says why the scene did not open; the scenes after it still do.
+pub(super) fn give_up(window: &mut Window) {
+    let Some(missing) = window.doc.project.missing.take() else {
+        return;
+    };
+    match missing.place {
+        Place::Instead => put_down(window, &missing.scene, Err(missing.error)),
+        Place::Beside(spot) => adding::join(window, &missing.scene, Err(missing.error), &spot),
     }
 }
 
@@ -114,11 +127,12 @@ pub fn take(window: &mut Window, file: Handed) {
         scene,
         name,
         mut found,
+        place,
         ..
     } = missing;
     found.retain(|one| one.name != name);
     found.push(Found { name, file });
-    reading::start(window, scene, found);
+    reading::start(window, scene, found, place);
 }
 
 /// The bytes of the file `scene` calls `name`: the one the user found for it, the one lying there,

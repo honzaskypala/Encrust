@@ -46,6 +46,9 @@ they already make.
   by `Project::stand_on`; `inspect` names none and counts from the middle.
 - macOS offers the window for a scene under *Open With*, by its extension and as an alternate, so
   Lychee stays the program a double-click opens. Windows and Linux register nothing for it.
+- Only Open project puts a scene in place of the work in hand. Dropped, added or handed over by the
+  system, scenes join it as models do: on the plate in front, on free room, each further plate as a
+  new one. They are read in turn, so one that fails or is given up takes no other with it.
 - A scene is only ever read. Saving asks for a name, and no project is written over a scene.
 - A scene holding a model marked as protected is refused whole.
 

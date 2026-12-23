@@ -3,6 +3,7 @@
 
 use core_engine::project::{Project, digest};
 
+use super::adding::{self, Spot};
 use super::missing::{Found, hold_back};
 use super::{Asking, captured, holds_unsaved_models, put_down, read};
 use crate::files::Handed;
@@ -10,19 +11,35 @@ use crate::i18n::tr;
 use crate::job::Worker;
 use crate::panels::Window;
 
+/// Where a scene goes once it has been read.
+#[derive(Debug, Clone)]
+pub(super) enum Place {
+    /// In place of everything in hand.
+    Instead,
+    /// Beside the models in hand.
+    Beside(Spot),
+}
+
 /// A scene on its way onto the plate.
 #[derive(Debug)]
 pub(super) struct Reading {
     job: Worker<anyhow::Result<Project>>,
     pub(super) file: Handed,
     found: Vec<Found>,
-    /// The digest of the plate it was asked to take the place of.
+    place: Place,
+    /// The digest of the plate as it was when the scene was asked for.
     before: u64,
 }
 
-/// Starts reading `file`, to stand in place of the plate as it is now; `found` are the files the
-/// user found for its models.
-pub(super) fn start(window: &mut Window, file: Handed, found: Vec<Found>) {
+impl Reading {
+    pub(super) fn into_scene(self) -> (Handed, Place) {
+        (self.file, self.place)
+    }
+}
+
+/// Starts reading `file`, to stand where `place` says; `found` are the files the user found for its
+/// models.
+pub(super) fn start(window: &mut Window, file: Handed, found: Vec<Found>, place: Place) {
     let (source, given) = (file.clone(), found.clone());
     let job = Worker::spawn(
         move |_, _| read(&source, &given),
@@ -32,15 +49,20 @@ pub(super) fn start(window: &mut Window, file: Handed, found: Vec<Found>) {
         job,
         file,
         found,
+        place,
         before: digest(&captured(window).manifest),
     });
 }
 
-/// Puts a scene that has been read in the plate's place, asking first about models put there
-/// meanwhile. Answers whether one is still being read.
+/// Puts a scene that has been read where it goes, asking first about models put meanwhile where it
+/// takes their place, and goes on to the next. Answers whether one is still to be read.
 pub fn poll(window: &mut Window) -> bool {
-    let Some(reading) = &mut window.doc.project.reading else {
+    // What is asked may put another project in the plate's place, which a scene then joins.
+    if window.doc.project.asking.is_some() {
         return false;
+    }
+    let Some(reading) = &mut window.doc.project.reading else {
+        return adding::next(window);
     };
     let Some(project) = reading.job.poll() else {
         return true;
@@ -48,6 +70,7 @@ pub fn poll(window: &mut Window) -> bool {
     let Some(Reading {
         file,
         found,
+        place,
         before,
         ..
     }) = window.doc.project.reading.take()
@@ -56,18 +79,23 @@ pub fn poll(window: &mut Window) -> bool {
     };
     let project = match project {
         Ok(project) => Ok(project),
-        Err(error) => match hold_back(window, &file, found, error) {
+        Err(error) => match hold_back(window, &file, (found, place.clone()), error) {
             Some(error) => Err(error),
-            None => return false,
+            None => return true,
         },
     };
-    let moved = digest(&captured(window).manifest) != before;
-    if project.is_ok() && moved && holds_unsaved_models(window) {
-        window.doc.project.asking = Some(Asking::Open(file));
-    } else {
-        put_down(window, &file, project);
+    match place {
+        Place::Beside(spot) => adding::join(window, &file, project, &spot),
+        Place::Instead => {
+            let moved = digest(&captured(window).manifest) != before;
+            if project.is_ok() && moved && holds_unsaved_models(window) {
+                window.doc.project.asking = Some(Asking::Open(file));
+            } else {
+                put_down(window, &file, project);
+            }
+        }
     }
-    false
+    adding::next(window)
 }
 
 #[cfg(test)]
@@ -88,6 +116,7 @@ mod tests {
             &mut window,
             Handed::bytes("gone.lys", [].into()),
             Vec::new(),
+            Place::Instead,
         );
         let reading = window.doc.project.reading.as_mut().expect("it has begun");
         reading.job = Worker::spawn(move |_, _| Ok(project), || Err(anyhow::anyhow!("lost")));

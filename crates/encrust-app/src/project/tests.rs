@@ -45,7 +45,7 @@ fn stand_on(window: &mut Window, id: &str) {
 }
 
 /// The plate as a project file handed over in memory, as a drop or a browser hands it.
-fn saved(window: &Window) -> Handed {
+pub(super) fn saved(window: &Window) -> Handed {
     let mut bytes = Cursor::new(Vec::new());
     core_engine::project::write_to(&mut bytes, &captured(window))
         .expect("a project in memory writes");
@@ -69,7 +69,7 @@ fn opened(saved_on: &str, yours: &[&str], working_on: &str) -> Parts {
 }
 
 /// A Lychee scene of one cube on the second of two plates.
-fn lychee_scene() -> Handed {
+pub(super) fn lychee_scene() -> Handed {
     Handed::Path(PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../scene-lychee/tests/fixtures/cube.lys"
@@ -216,7 +216,7 @@ fn a_project_dropped_on_a_plate_without_models_opens_at_once() {
     );
 }
 
-fn plate_of_one_box() -> Parts {
+pub(super) fn plate_of_one_box() -> Parts {
     let mut parts = Parts::of(Doc::default(), Tool::Supports);
     parts.doc.scene = scene_of_boxes(&[(Vec3::ZERO, Vec3::ONE)]);
     parts
