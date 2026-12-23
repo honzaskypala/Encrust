@@ -7,7 +7,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::panels::Window;
 
-type Then = Box<dyn FnOnce(&mut Window<'_>, PathBuf) + Send>;
+type Then = Box<dyn FnOnce(&mut Window<'_>, Option<PathBuf>) + Send>;
 
 /// The answers not acted on yet, `None` from a dialog backed out of.
 static ANSWERS: Mutex<Vec<(Option<PathBuf>, Then)>> = Mutex::new(Vec::new());
@@ -30,6 +30,18 @@ fn answers() -> MutexGuard<'static, Vec<(Option<PathBuf>, Then)>> {
 pub fn show(
     ask: impl FnOnce() -> Option<PathBuf> + Send + 'static,
     then: impl FnOnce(&mut Window<'_>, PathBuf) + Send + 'static,
+) {
+    show_and_hear(ask, |window, path| {
+        if let Some(path) = path {
+            then(window, path);
+        }
+    });
+}
+
+/// [`show`], where backing out is an answer too: `then` gets `None`.
+pub fn show_and_hear(
+    ask: impl FnOnce() -> Option<PathBuf> + Send + 'static,
+    then: impl FnOnce(&mut Window<'_>, Option<PathBuf>) + Send + 'static,
 ) {
     OPEN.set(OPEN.get() + 1);
     #[cfg(target_os = "macos")]
@@ -57,9 +69,7 @@ pub fn take(window: &mut Window, ctx: &egui::Context) {
         ctx.request_repaint();
     }
     for (path, then) in answers {
-        if let Some(path) = path {
-            then(window, path);
-        }
+        then(window, path);
     }
 }
 
@@ -98,6 +108,19 @@ mod tests {
         );
         assert!(is_open(), "until the window has heard of it");
         assert_eq!(first_answer(&answer), None);
+    }
+
+    #[test]
+    fn a_dialog_that_must_be_answered_hears_of_backing_out() {
+        let (answered, answer) = mpsc::channel();
+        show_and_hear(
+            || None,
+            move |_, path| {
+                let heard = path.unwrap_or_else(|| "backed out".into());
+                answered.send(heard).expect("the test still waits");
+            },
+        );
+        assert_eq!(first_answer(&answer), Some(PathBuf::from("backed out")));
     }
 
     /// Takes answers as the frames of a window do, until one comes or none can any more.

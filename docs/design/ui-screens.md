@@ -283,7 +283,7 @@ track. With no stack it reads *No layers*.
   glyph: *The last run ended without saving*, its project and *copied 10 min ago*
   on the small line, *Restore* as its action; the close discards it at a second press, the
   words reading *Press the cross again to discard* while it is armed. A run that finds one opens on
-  the plate, not the start page. A scene lacking a model's file asks for it in a modal.
+  the plate, not the start page. A scene lacking a model's file asks for it in the system's dialog.
 - **Empty plate:** nothing over the stage; the inspector shows its heading alone, and the
   models card says *Nothing on the plate* and *Drop a model into the window* under a 30
   point cube-focus glyph, with Open a model as an inline button. Slice's reason is its tooltip.

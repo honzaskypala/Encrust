@@ -170,9 +170,6 @@ impl SlicerApp {
                 Arrived::File(Wanted::Project, file) => {
                     project::open(&mut self.window(), &file);
                 }
-                Arrived::File(Wanted::SceneModel, file) => {
-                    project::missing::take(&mut self.window(), file);
-                }
                 Arrived::File(Wanted::PrinterProfile, file) => {
                     crate::profiles::import_printer(&mut self.window(), &file);
                 }
@@ -526,7 +523,7 @@ impl eframe::App for SlicerApp {
         crate::autosave::tick(&mut self.window(), ui.ctx());
 
         project::guard_close(ui, &mut self.window());
-        project::missing::ask(ui, &mut self.window());
+        project::missing::ask(&mut self.window());
         crate::profiles::follow_plate(&mut self.window());
         self.window().show(ui);
         #[cfg(not(target_arch = "wasm32"))]

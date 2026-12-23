@@ -7,7 +7,7 @@ use core_engine::project::ProjectError;
 use core_mesh_io::{read_beside, read_relative};
 
 use super::{put_down, reading};
-use crate::files::{self, Handed, Wanted};
+use crate::files::{self, Handed};
 use crate::i18n::tr;
 use crate::panels::Window;
 
@@ -30,8 +30,8 @@ pub(super) struct Missing {
     found: Vec<Found>,
     /// Why the scene does not open, said when the user gives it up.
     error: anyhow::Error,
-    /// The dialog runs on the next frame: opened from under our own modal it never comes back.
-    picking: bool,
+    /// The dialog is open.
+    asked: bool,
 }
 
 /// Holds `scene` back when `error` is about a file the user can find; any other is handed back.
@@ -66,37 +66,36 @@ pub(super) fn hold_back(
         question,
         found,
         error,
-        picking: false,
+        asked: false,
     });
     None
 }
 
-/// Asks where the file of a model is, for as long as a scene waits for one.
-pub fn ask(ui: &egui::Ui, window: &mut Window) {
+/// Asks once where the file of a model is, in the system's own dialog.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn ask(window: &mut Window) {
     let Some(missing) = &mut window.doc.project.missing else {
         return;
     };
-    if std::mem::take(&mut missing.picking) {
-        if let Some(file) = files::pick(Wanted::SceneModel) {
-            take(window, file);
-        }
+    if std::mem::replace(&mut missing.asked, true) {
         return;
     }
-    let mut given_up = false;
-    egui::Modal::new(egui::Id::new("missing-model")).show(ui.ctx(), |ui| {
-        ui.label(&missing.question);
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            if ui.button(tr!("project-find-model")).clicked() {
-                missing.picking = true;
-                ui.ctx().request_repaint();
-            }
-            given_up = ui.button(tr!("common-cancel")).clicked();
-        });
-    });
-    if given_up {
-        give_up(window);
-    }
+    let dialog = rfd::FileDialog::new()
+        .add_filter(tr!("filter-mesh"), &files::MESHES)
+        .set_title(&missing.question);
+    crate::dialogs::show_and_hear(
+        move || dialog.pick_file(),
+        |window, path| match path {
+            Some(path) => take(window, Handed::Path(path)),
+            None => give_up(window),
+        },
+    );
+}
+
+/// A browser opens a dialog only at a press, so the scene says what to pick together with it.
+#[cfg(target_arch = "wasm32")]
+pub fn ask(window: &mut Window) {
+    give_up(window);
 }
 
 /// Leaves the plate as it is and says why the scene did not open.
