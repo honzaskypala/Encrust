@@ -326,6 +326,33 @@ fn save_and_start_over_waits_for_the_file_to_be_written() {
     let _ = std::fs::remove_file(path);
 }
 
+/// BUG: a write that ended under a dialog started the plate over, so the answer met an empty one.
+#[test]
+fn a_write_that_ends_under_a_file_dialog_leaves_the_plate_until_it_is_answered() {
+    let path = temporary_project("saved-under-a-dialog");
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+    let ctx = egui::Context::default();
+
+    writing::start(&mut window, path.clone(), Some(Asking::NewProject));
+    crate::dialogs::show(|| None, |_, _| {});
+    for _ in 0..1000 {
+        if path.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(path.exists(), "a one-box project writes well within 10 s");
+    for _ in 0..10 {
+        assert!(writing::poll(&ctx, &mut window), "it waits for the answer");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    assert_eq!(window.doc.scene.objects().len(), 1, "the plate stands");
+    crate::dialogs::take(&mut window, &ctx);
+    let _ = std::fs::remove_file(path);
+}
+
 #[test]
 fn a_plate_moved_while_it_was_written_asks_again_before_it_goes() {
     let path = temporary_project("moved-while-saving");

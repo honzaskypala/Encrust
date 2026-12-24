@@ -65,6 +65,11 @@ pub fn poll(ctx: &egui::Context, window: &mut Window) -> bool {
     let Some(writing) = &mut window.doc.project.writing else {
         return false;
     };
+    // What waits for the write may clear the plate a dialog was opened over.
+    #[cfg(not(target_arch = "wasm32"))]
+    if crate::dialogs::is_open() {
+        return true;
+    }
     let Some(outcome) = writing.job.poll() else {
         return true;
     };
