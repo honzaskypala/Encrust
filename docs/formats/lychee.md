@@ -26,10 +26,11 @@ decimal **string**, counted from `8 + H`.
 | `scene.bin` | the scene, encoded |
 | `<hash>.bin` | a model's mesh; `<hash>` is `properties.hash` of its object |
 | `<hash>_hollowing.bin` | the cavity of that model, when it was hollowed |
+| `o<n>_hollowVoxels.bin` | the cavity of one object as voxels, with what was changed by hand; not read |
 | `o<n>_islands.bin` | a cache of islands, not read |
 | `preview.png` | a 512 px picture |
 
-A `.lyt` holds `scene.bin`, the islands and the picture only. Its models are files of their own.
+A `.lyt` holds `scene.bin`, the voxels, the islands and the picture only. Its models are files of their own.
 
 ## Mesh
 
@@ -43,9 +44,24 @@ model's file on the machine that saved it, with that machine's separators; `rela
 the scene, and holds a whole path where the model lay on another drive. `center` is the middle of
 its bounding box in the file's own coordinates, which the mesh is moved by, and `dimension` the size
 of the box before scale. `repair.fillHoles` says that Lychee closed the holes of the surface when it
-read it. Objects with one `properties.hash` are copies of one model. An object whose `type` is
-`cube` is a box of `dimension` and one of `text` is drawn by Lychee: a `.lyt` holds neither a mesh
-nor a file of them.
+read it. Objects with one `properties.hash` are copies of one model.
+
+An object whose `type` is not `file` was made by Lychee, and a `.lyt` holds neither a mesh nor a file
+of it. The solids are three.js ones about the middle of their box, upright but for the poles of the
+sphere and the axis of the torus, which are on y; `properties` has their numbers:
+
+| `type` | Read from |
+|---|---|
+| `cube` | `dimension` |
+| `cylinder` | `diameterBottom`, `diameterTop`, `height`, `radialSegments` |
+| `cone` | `diameter`, `height`, `widthSegments` |
+| `sphere` | `diameter`, `heightSegments`, `widthSegments` |
+| `torus` | `diameter` to the middle of the tube, `tube` across it, `tubularSegments` along the ring, `radialSegments` round the tube |
+| `icosahedron` | `diameter`, four times half an edge |
+| `text` | nothing: its shape is in the font |
+| `libraryFile` | `properties.file`, a calibration model in Lychee's own folder. A `.lys` keeps no mesh of it either |
+
+What Lychee merged, cut or split (`isMngo`) has a mesh in a `.lys` and nothing at all in a `.lyt`.
 
 ## Scene
 
@@ -92,12 +108,18 @@ A support with `mini` set runs straight from `base` to `tip` whatever its normal
 | both on the model | a prop between two surfaces; `isInFill` when inside the cavity |
 
 `type` (0, 1, 2, `"support"` or null) does not decide any of this. Diameters are in `settings`:
-`tip.pointDiameter` at the contact, `tip.diameter` where the head ends, `base.joinDiameter` for the
-trunk, `base.diameter` and `base.length` for the foot.
+`tip.pointDiameter` at the contact, `tip.diameter` where the head ends and up the leaning part,
+`base.joinDiameter` all the way up the column on the plate, `base.diameter` and `base.length` for the
+foot. Where `objectIdBase` is not `objectIdTip` the support stands on another object, `base` being in
+that one's frame.
 
 ### Hollowing, holes, raft
 
-- `hollowing`: `enabled`, wall `outer` in mm on the plate, `infillEnabled`.
+- `hollowing`: `enabled`, wall `outer` in mm on the plate, `infillEnabled` and `infillStrut`: round
+  struts `mm` across along the edges of cubes of `interval` stood on a corner. The cavity a `.lys`
+  keeps has them in it.
+- A 2D hollowing is `hasHollowing2D` of the object and `slicer.infill` of the scene, cut while slicing.
+- `isHole` says that Lychee takes the object out of those it stands in and does not print it.
 - A hole: `objectId`, `tip`, `tipNormal` in the model's frame, `settings.diameter`,
   `settings.depth`. It is drilled from `tip` against `tipNormal`, the normal of the wall it was put
   on: the outside's, or the cavity's for a hole made from inside, whose mouth is then at the far
@@ -109,8 +131,11 @@ trunk, `base.diameter` and `base.length` for the foot.
   lies in the wall, and is not to be drilled along.
 - A hollow blocker: `objectId`, `type` (`sphere`, `cylinder` along its z, or `cube`) and
   `stlMatrix`, which carries a solid 10 mm across into the model's frame, column by column.
-- `foundation` is the raft of one object: `enabled`, `size` and `type`, of which `triangle` (a net
-  of lines), `vectorielWall` (a slab with a lip) and `vectoriel` (a slab) were seen.
+- `foundation` is the raft of one object: `enabled`, `size`, its thickness, and `type`. `triangle` is
+  a net of lines between the feet and `grid` one of bars; the rest are slabs, round the shape of the
+  model (`vectoriel`, `vectorielWall` with a lip, `pixelate`, `pixelateRound`), a disc (`cylinder`) or
+  a rectangle (`cube`, `rectangle`).
+- An object outside of every plate is on one whose `isVirtual` is set.
 
 ## Protected scenes
 
@@ -127,20 +152,23 @@ mesh out. Such a scene is refused, not read.
 | a support whose parent is missing or was a brace | its contact, where Encrust grows a support again |
 | buttresses | trees with no tip, as Encrust's own are |
 | braces | left out; the bracing of each group is on where the scene had any, at their commonest width |
+| a support standing on another object | its contact, as above |
 | sizes of supports | a support group for each distinct set, named `Lychee N` |
 | a model a `.lyt` names | read from `relative`, else from beside the scene; one whose size is not `dimension` or that most supports miss is passed over |
+| solids Lychee made | built again from their numbers where there is no mesh; a text or a merged model is refused |
+| a model that is a hole | taken out of the outside of the models it stands in, on its plate; one all within it is left out, and a scene with one that cannot be cut is refused |
 | cavity | kept as stored; hollowed again to a wall of `outer` where a `.lyt` keeps none |
-| holes | drilled again, round or square, without plugs |
-| hollow blockers | balls and rods; a box is a row of rods, a cylinder the box around it |
-| `foundation` | a slab with a lip for the `vectoriel` types, else strips between the feet, `size` thick |
-| infill, machine, resin, print settings | nothing |
+| voxels changed by hand | nothing: a `.lyt` is hollowed without them |
+| infill | a scaffold of as large cells, though never under 2 mm, its struts square and of the same section; its cells do not fall where Lychee's did |
+| holes | drilled again, round or square, without plugs; stretched with a model of uneven scale, to the same area |
+| hollow blockers | a ball, or a bundle of rods within the box or the cylinder: over four fifths of one much thicker than the wall, two thirds of one as thick as two walls |
+| `foundation` | bars for `grid`, strips between the feet for `triangle`, else a slab with a lip, round the shape or a rectangle, `size` thick |
+| 2D hollowing, machine, resin, print settings | nothing |
 
 A trunk's joints are kept clear of its foot or raft, so a branch leaving one lower is raised to it.
 
 ## Not established
 
-Scenes older than 4.1, a mirrored model in a `.lyt` (`supportMirror`), supports from one model to
-another, a 2D hollowing, a model that is a hole (`isHole`) or takes part in a boolean
-(`booleanMode`), one on no plate, whether `foundation.size` is the raft's thickness, as it is taken
-to be, whether `libGeoUuid` is ever set on a model of the user's own, and the meaning of `angle`,
-`joinCone` and `adaptiveBase`.
+Scenes older than 4.1, a model that takes part in a boolean still to be made (`booleanMode`), a hole
+that reaches the cavity of a model, a solid with an odd number of sides, whether `libGeoUuid` is ever set on a model of the user's own,
+and the meaning of `supportMirror`, `angle`, `joinCone` and `adaptiveBase`.

@@ -53,8 +53,9 @@ Part of [what Encrust can do](../features.md).
 - Open a 3MF whose model is not UTF-8, such as an object named in Latin-1: it is refused
   as malformed.
 - Open a Lychee scene holding a protected model of the Lychee library, or a `.lyt` whose model has
-  changed since or that holds a text. Infill, a 2D hollowing and a model set as a hole are not taken
-  over. Scenes older than Lychee 4.1 are untested.
+  changed since, or that holds a text or a model merged or cut in Lychee. A 2D hollowing and a cavity
+  changed by hand in a `.lyt` are not taken over, and supports standing on another model are grown
+  again. Scenes older than Lychee 4.1 are untested.
 - Open a project saved by version 3 or older of the project format.
 - Open a project saved by Encrust 0.11 or later in Encrust 0.10 or earlier.
 

@@ -37,7 +37,8 @@ they already make.
   one, a drive or a share is never followed. One of another size than the scene records, or that
   most supports miss, is refused, so another file a path leads to is never shown. It is mended where
   Lychee mended it, and hollowed here to the wall the scene asks for.
-- Copies of a model share one mesh and one shell.
+- Copies of a model share one mesh and one shell. A solid Lychee makes is built here from its numbers,
+  and a model set as a hole is taken out of the others by the booleans Encrust has.
 - The window reads a scene on a thread of its own, since a `.lyt` is hollowed on the way in; a
   project of ours still builds nothing (ADR 0191).
 - The machine, the resin and the print settings are not taken: the user prints on their own.
