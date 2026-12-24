@@ -2,8 +2,8 @@ use std::io::{Read, Seek, SeekFrom};
 
 use core_geometry::{Mesh, Scalar, Vec2, Vec3};
 
-use crate::part::PART_BYTES;
-use crate::{ChituboxError, PartKind, Supports};
+use crate::part::{PART_BYTES, rafts};
+use crate::{ChituboxError, Raft, Supports};
 
 /// What a Chitubox project is called, without the dot.
 pub const EXTENSION: &str = "chitubox";
@@ -18,10 +18,8 @@ const NAME_BYTES: usize = 256;
 const FACE_BYTES: usize = 36;
 /// Where the supports of a model without any are.
 const NOWHERE: u32 = u32::MAX;
-/// How many parts there are, where they start, and where and how long the raft's outline is.
-const SUPPORTS_HEADER_BYTES: usize = 16;
-/// The raft's outline: its sides, least and most x then y, and its thickness.
-const RAFT_BYTES: usize = 20;
+/// How many parts there are and where they start; what follows is up to the release.
+const SUPPORTS_HEADER_BYTES: usize = 8;
 
 /// How far from the middle of its model or plate anything may be, mm: past any resin printer.
 pub(crate) const FARTHEST_MM: Scalar = 1_000.0;
@@ -145,17 +143,15 @@ impl<R: Read + Seek> File<R> {
         }
         let what = format!("the supports of {}", entry.name);
         let header = self.section(&what, entry.supports_at, SUPPORTS_HEADER_BYTES as u64)?;
-        let [count, parts_at, raft_at, raft_bytes] = [0, 4, 8, 12].map(|at| word(&header, at));
+        let [count, parts_at] = [0, 4].map(|at| word(&header, at));
         let bytes = self.section(&what, parts_at, u64::from(count) * PART_BYTES as u64)?;
         let mut supports = Supports::read(&bytes).ok_or_else(|| ChituboxError::BadSupports {
             model: entry.name.clone(),
         })?;
-        // Without a raft the outline is never filled in, and one release points nowhere for it.
-        let has_raft = (supports.parts.iter()).any(|part| part.kind == PartKind::Raft);
-        if has_raft && raft_bytes as usize == RAFT_BYTES {
-            let outline = self.section(&what, raft_at, RAFT_BYTES as u64)?;
-            supports.raft_mm = Some(float(&outline, 16))
-                .filter(|thickness_mm| *thickness_mm > 0.0 && *thickness_mm <= FARTHEST_MM);
+        let mut bodies = rafts(&bytes);
+        if let Some((at, length)) = bodies.next() {
+            let drawn = self.section(&what, at, u64::from(length))?;
+            supports.raft = mesh(&drawn).and_then(|mesh| Raft::drawn(&mesh, 1 + bodies.count()));
         }
         Ok(supports)
     }

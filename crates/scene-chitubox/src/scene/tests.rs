@@ -3,13 +3,15 @@ use std::io::Cursor;
 use core_geometry::{Aabb, Vec2, Vec3};
 
 use super::*;
-use crate::Part;
+use crate::{Part, PartKind, RaftKind};
 
 const CUBE: &[u8] = include_bytes!("../../tests/fixtures/cube.chitubox");
 /// Where the first model of the fixture is listed, and where its supports and their parts are.
 const ENTRY: usize = 16;
 const SUPPORTS: usize = 1808;
 const PARTS: usize = SUPPORTS + 436;
+/// Where the mesh of that model is.
+const MESH: usize = 1376;
 
 fn read_bytes(bytes: &[u8]) -> Result<Vec<Model>, ChituboxError> {
     read(Cursor::new(bytes))
@@ -59,12 +61,16 @@ fn a_support_is_read_a_body_at_a_time() {
 }
 
 #[test]
-fn the_raft_is_believed_only_where_one_is_laid() {
+fn a_raft_is_what_its_body_was_drawn_as() {
     let models = read_bytes(CUBE).expect("the fixture is a project");
-    assert_eq!(models[0].supports.raft_mm, None);
-    let laid = patched(PARTS + 4, 6_u32.to_le_bytes());
+    assert_eq!(models[0].supports.raft, None);
+    // The first part made a raft drawn as the cube is, of 12 faces and 10 mm high.
+    let mut laid = patched(PARTS + 4, 6_u32.to_le_bytes());
+    laid[PARTS + 40..PARTS + 44].copy_from_slice(&(MESH as u32).to_le_bytes());
+    laid[PARTS + 44..PARTS + 48].copy_from_slice(&432_u32.to_le_bytes());
     let models = read_bytes(&laid).expect("a raft is a part");
-    assert_eq!(models[0].supports.raft_mm, Some(1.2));
+    let raft = models[0].supports.raft.expect("it has one");
+    assert_eq!((raft.kind, raft.thickness_mm), (RaftKind::Slab, 10.0));
 }
 
 #[test]
@@ -96,13 +102,12 @@ fn a_file_cut_short_says_so() {
 
 #[test]
 fn a_damaged_mesh_is_refused() {
-    let mesh = 1376;
     for bytes in [
         patched(ENTRY + 276, 35_u32.to_le_bytes()),
         patched(ENTRY + 276, [0; 4]),
         patched(ENTRY + 256, f32::NAN.to_le_bytes()),
-        patched(mesh, f32::INFINITY.to_le_bytes()),
-        patched(mesh, f32::NAN.to_le_bytes()),
+        patched(MESH, f32::INFINITY.to_le_bytes()),
+        patched(MESH, f32::NAN.to_le_bytes()),
     ] {
         let read = read_bytes(&bytes);
         assert!(matches!(read, Err(ChituboxError::BadMesh { model }) if model == "cube.stl"));

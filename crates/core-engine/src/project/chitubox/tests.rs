@@ -67,13 +67,18 @@ fn tip(contact: Vec3, socket: Vec3) -> Part {
 }
 
 /// `mesh` standing `lift_mm` over the plate on supports of `parts`.
-fn stood(mesh: Mesh, lift_mm: Scalar, parts: Vec<Part>, raft_mm: Option<Scalar>) -> ObjectState {
-    let body = body(mesh, lift_mm, parts, raft_mm);
+fn stood(
+    mesh: Mesh,
+    lift_mm: Scalar,
+    parts: Vec<Part>,
+    raft: Option<scene_chitubox::Raft>,
+) -> ObjectState {
+    let body = body(mesh, lift_mm, parts, raft);
     let groups = Groups::of(std::iter::once(&body.standing));
     body.stood(&groups).0
 }
 
-fn body(mesh: Mesh, lift_mm: Scalar, parts: Vec<Part>, raft_mm: Option<Scalar>) -> Body {
+fn body(mesh: Mesh, lift_mm: Scalar, parts: Vec<Part>, raft: Option<scene_chitubox::Raft>) -> Body {
     Body::of(Model {
         name: "made.stl".to_owned(),
         mesh,
@@ -82,9 +87,13 @@ fn body(mesh: Mesh, lift_mm: Scalar, parts: Vec<Part>, raft_mm: Option<Scalar>) 
         supports: Supports {
             parts,
             unknown: 0,
-            raft_mm,
+            raft,
         },
     })
+}
+
+fn drawn_raft(kind: RaftKind, thickness_mm: Scalar) -> scene_chitubox::Raft {
+    scene_chitubox::Raft { kind, thickness_mm }
 }
 
 /// A cube of 10 mm about the origin.
@@ -224,7 +233,7 @@ fn every_group_is_a_profile_encrust_takes() {
     assert_eq!(groups.len(), 3);
     for (mut group, raft_mm) in groups.into_iter().zip([0.0, 1.0, 500.0]) {
         group.profile.raft = raft(&Supports {
-            raft_mm: Some(raft_mm),
+            raft: Some(drawn_raft(RaftKind::Slab, raft_mm)),
             ..Supports::default()
         });
         let path = std::path::Path::new(&group.name);
@@ -336,11 +345,24 @@ fn a_pillar_with_no_foot_stands_on_the_raft() {
         part(PartKind::Pillar, at(-7.0), at(-9.0), [0.4, 0.4]),
         part(PartKind::Raft, at(-1e8), at(-1e9), [1.0, 1.0]),
     ];
-    let object = stood(cube(), 5.0, parts, Some(1.0));
+    let object = stood(cube(), 5.0, parts, Some(drawn_raft(RaftKind::Slab, 1.0)));
     assert_eq!(object.supports.frozen.len(), 1);
     let raft = object.own_raft.expect("its own");
     assert!(raft.enabled && raft.style == RaftStyle::Skates);
     assert!((raft.thickness_mm - 1.0).abs() < 1e-6);
+}
+
+#[test]
+fn a_raft_with_less_than_a_slab_is_no_slab() {
+    let style = |kind| {
+        raft(&Supports {
+            raft: Some(drawn_raft(kind, 1.0)),
+            ..Supports::default()
+        })
+        .style
+    };
+    assert_eq!(style(RaftKind::Grid), RaftStyle::Grid);
+    assert_eq!(style(RaftKind::Strips), RaftStyle::Connected);
 }
 
 #[test]

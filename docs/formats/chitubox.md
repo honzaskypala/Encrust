@@ -43,12 +43,12 @@ origin is the middle of the box, is the model's own; the plate is at `min z - li
 |---|---|---|
 | 0 | `u32` | how many bodies there are |
 | 4 | `u32` | where they start |
-| 8 | `u32` | where the raft's outline starts |
-| 12 | `u32` | how many bytes that outline is, 20 |
+| 8 | `u32` | not read: the raft's outline, or where the triangles of all bodies start |
+| 12 | `u32` | not read: how many bytes that is, 20 for an outline |
 
-The outline is five `f32`: least and most x, least and most y, thickness, mm. It is filled in only
-where one of the bodies is a raft. Otherwise it, like the rest of the block, is whatever the memory
-held.
+The outline, of older releases, is five `f32`: least and most x, least and most y, thickness, mm. It is
+filled in only where one of the bodies is a raft. CHITUBOX One 1.4.1 has the triangles there instead,
+so how thick a raft is is taken from its own triangles, which say the same in every file.
 
 A body is 72 bytes, in the model's own space:
 
@@ -81,6 +81,10 @@ A body is 72 bytes, in the model's own space:
 - A contact is as deep in the model as the tip says, less the radius of its ball. 740 tips in seven of
   the files say zero and are drawn 0.1 to 0.6 mm deep all the same, mostly 0.3: the mesh tells.
 - Without feet the pillars end on the top of the raft.
+- A raft is one body, but for the "bottom connected" one: a body for each strip and each pad. Its
+  underside is the lowest level of its triangles and the slab's top the next one; a lip may follow. A
+  grid is told from a slab by the holes through it.
+- A "protection case" is not in the file at all, nor is there a foot or a raft in its place.
 
 ## What Encrust makes of it
 
@@ -93,7 +97,8 @@ A body is 72 bytes, in the model's own space:
 | slanted struts a contact comes down by only as a last resort, and other loose struts | left out; the bracing of each group is on where there were any, at their commonest width |
 | a contact | where the axis of the tip leaves the surface, in a group of its sizes |
 | a contact over nothing, or lower than its foot | its contact, where Encrust grows a support again |
-| a flat raft | the solid raft of ours, which has a lip, as thick |
+| a raft | ours as thick: the solid one, which has a lip, the grid, or strips from foot to foot |
+| supports without a foot | feet of our own sizes: the file does not tell them from a protection case |
 
 A way down is the one over the least of slanted struts, then the shortest: a limb is crossed since
 nothing else holds what is over it, a brace is not since the pillar under it does. Of the 24,741 tips

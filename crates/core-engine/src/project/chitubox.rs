@@ -17,7 +17,7 @@ use core_geometry::{
 use printer_profiles::ranges::support::RAFT_THICKNESS;
 use printer_profiles::{Raft, RaftStyle};
 use rayon::prelude::*;
-use scene_chitubox::{Model, PartKind, Supports};
+use scene_chitubox::{Model, PartKind, RaftKind, Supports};
 
 use self::groups::Groups;
 use self::trees::Standing;
@@ -127,13 +127,18 @@ impl Body {
     }
 }
 
-/// Chitubox's raft is a slab under the whole model; `Skates` is the solid one of ours.
+/// A slab is `Skates`, the solid one of ours, and so is a raft nothing more is known of.
 fn raft(supports: &Supports) -> Raft {
     let default = Raft::default();
     Raft {
         enabled: (supports.parts.iter()).any(|part| part.kind == PartKind::Raft),
-        style: RaftStyle::Skates,
-        thickness_mm: (supports.raft_mm.unwrap_or(default.thickness_mm))
+        style: match supports.raft.map(|raft| raft.kind) {
+            Some(RaftKind::Grid) => RaftStyle::Grid,
+            Some(RaftKind::Strips) => RaftStyle::Connected,
+            Some(RaftKind::Slab) | None => RaftStyle::Skates,
+        },
+        thickness_mm: (supports.raft)
+            .map_or(default.thickness_mm, |raft| raft.thickness_mm)
             .clamp(*RAFT_THICKNESS.start(), *RAFT_THICKNESS.end()),
         ..default
     }

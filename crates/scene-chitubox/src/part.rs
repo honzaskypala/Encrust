@@ -1,10 +1,13 @@
 use core_geometry::{Scalar, Vec3};
 
+use crate::Raft;
 use crate::scene::{FARTHEST_MM, float, is_near, vec3, word};
 
 /// What every record of a part starts with.
 const PART_TAG: u32 = 0xEA34_2389;
 pub(crate) const PART_BYTES: usize = 72;
+/// The number a raft goes by among the parts.
+const RAFT: u32 = 6;
 
 /// What one body of a support is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,7 +38,7 @@ impl PartKind {
             3 => Self::Pillar,
             4 => Self::Flare,
             5 => Self::Foot,
-            6 => Self::Raft,
+            RAFT => Self::Raft,
             7..=9 => Self::Ball,
             12 => Self::Twig,
             _ => return None,
@@ -63,8 +66,8 @@ pub struct Supports {
     pub parts: Vec<Part>,
     /// How many records were of a kind this reader does not know.
     pub unknown: usize,
-    /// How thick the raft is, mm, where there is one and the file says.
-    pub raft_mm: Option<Scalar>,
+    /// What they stand on in place of feet, where there is one and its drawing says.
+    pub raft: Option<Raft>,
 }
 
 impl Supports {
@@ -98,6 +101,13 @@ impl Supports {
         }
         Some(read)
     }
+}
+
+/// Where each body of the raft among the records in `bytes` is drawn, and in how many bytes.
+pub(crate) fn rafts(bytes: &[u8]) -> impl Iterator<Item = (u32, u32)> {
+    (bytes.as_chunks::<PART_BYTES>().0.iter())
+        .filter(|record| (word(*record, 0), word(*record, 4)) == (PART_TAG, RAFT))
+        .map(|record| (word(record, 40), word(record, 44)))
 }
 
 /// How many bytes of the drawn support a triangle takes.
