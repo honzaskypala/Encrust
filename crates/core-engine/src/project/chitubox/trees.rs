@@ -347,6 +347,14 @@ impl Limbs<'_> {
             contacts: Vec::new(),
         };
         growing.grow(start);
+        let frame = self.builder.frame;
+        let trunk = (self.builder.strut_under(start)).map(|strut| &frame.struts[strut]);
+        if let Some(trunk) =
+            trunk.filter(|it| !landing.on_model && it.part.kind == PartKind::Pillar)
+        {
+            // Ours widens from here to the pillar's width at its foot, which its group has.
+            growing.nodes[0].radius_mm = trunk.radius_at_mm(frame.joints[start].at);
+        }
         Tree {
             nodes: growing.nodes,
             tips: growing.contacts,

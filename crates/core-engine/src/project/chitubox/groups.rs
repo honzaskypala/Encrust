@@ -59,7 +59,7 @@ impl Sizes {
             held(self.flare, ranges::FLARE_DIAMETER).clamp(pillar_mm, foot_mm);
         profile.bottom.platform_diameter_mm = foot_mm;
         profile.bottom.platform_thickness_mm = held(self.foot.thickness, ranges::FOOT_THICKNESS);
-        // Chitubox draws a pillar as wide at its foot as at its top.
+        // As wide at its foot as it was drawn, whatever its height and load would ask for.
         profile.branching.max_trunk_diameter_mm = pillar_mm;
         // A pillar between two walls was given its width by hand, and buttresses were not there.
         profile.small_pillar.enabled = false;

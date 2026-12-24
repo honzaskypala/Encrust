@@ -188,4 +188,13 @@ impl Strut {
         let [first, second] = self.part.radii_mm;
         first.max(second)
     }
+
+    /// How wide it is beside `at`, mm across the middle to a side.
+    pub(super) fn radius_at_mm(&self, at: Vec3) -> Scalar {
+        let [from, to] = self.part.ends;
+        let [first, second] = self.part.radii_mm;
+        let axis = to - from;
+        let along = (at - from).dot(axis) / axis.length_squared().max(Scalar::MIN_POSITIVE);
+        first + (second - first) * along.clamp(0.0, 1.0)
+    }
 }

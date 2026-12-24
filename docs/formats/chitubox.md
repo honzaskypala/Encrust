@@ -80,7 +80,9 @@ A body is 72 bytes, in the model's own space:
 
 - Bodies are not linked. What meets, ends within 0.05 mm of the same point, or of the axis of what it
   ends on.
-- A foot of 12 triangles is square, its radius the circle through the corners; others are round.
+- The same kind is drawn round, eight-sided or four-sided, of 60, 28 or 12 triangles (a foot of 124 is
+  round too). A radius is that of the circle through the corners.
+- The presets of CHITUBOX One draw a pillar wider at its foot than at its top, as much as 1.2 to 2 mm.
 - A contact is as deep in the model as the tip says, less the radius of its ball. 740 tips in seven of
   the files say zero and are drawn 0.1 to 0.6 mm deep all the same, mostly 0.3: the mesh tells.
 - Without feet the pillars end on the top of the raft.
@@ -98,6 +100,8 @@ A body is 72 bytes, in the model's own space:
 | a branch over 5 mm under the top of its trunk | a tree of its own that stands on the trunk |
 | a pillar that holds no contact but is tied to one that does | a tree with no tip |
 | slanted struts a contact comes down by only as a last resort, and other loose struts | left out; the bracing of each group is on where there were any, at their commonest width |
+| a pillar that widens to its foot | a trunk that does; a slanted limb is as wide as its wider end |
+| a pillar or tip with four or eight sides | a round one through its corners; a foot of four sides stays square |
 | a contact | where the axis of the tip leaves the surface, in a group of its sizes |
 | a contact over nothing, or lower than its foot | its contact, where Encrust grows a support again |
 | a raft | ours as thick: the solid one, which has a lip, the grid, or strips from foot to foot |

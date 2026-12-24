@@ -353,6 +353,22 @@ fn a_support_may_stand_on_the_model() {
 }
 
 #[test]
+fn a_pillar_wider_at_its_foot_stays_as_thin_at_its_top() {
+    // As CHITUBOX One draws its own presets.
+    let mut parts = pillar(Vec3::new(0.0, 0.0, -7.0)).to_vec();
+    parts[0].radii_mm = [0.6, 1.0];
+    parts.push(tip(Vec3::new(0.0, 0.0, -5.0), Vec3::new(0.0, 0.0, -7.0)));
+    let body = body(cube(), 5.0, parts, None);
+    let groups = Groups::of(std::iter::once(&body.standing));
+    let object = body.stood(&groups).0;
+    let trunk = object.supports.frozen[0].root();
+    assert!((trunk.radius_mm - 0.6).abs() < 1e-6, "{trunk:?}");
+    let profile = &groups.table()[0].profile;
+    let foot_mm = profile.trunk_base_radius_mm(trunk.position.z, 1);
+    assert!((foot_mm - 1.0).abs() < 1e-6, "{foot_mm}");
+}
+
+#[test]
 fn a_pillar_with_no_foot_stands_on_the_raft() {
     let at = |z| Vec3::new(0.0, 0.0, z);
     let parts = vec![
