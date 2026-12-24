@@ -529,6 +529,18 @@ fn a_hole_stands_nowhere_but_in_what_it_was_taken_out_of() {
 }
 
 #[test]
+fn a_lattice_is_the_scaffold_of_struts_of_the_same_section() {
+    let said = r#"{"enabled": true, "outer": 1.0, "infillEnabled": true,
+        "infillStrut": {"mm": 2.0, "interval": 8.0}}"#;
+    let hollowing = serde_json::from_str(said).expect("it reads");
+    let infill = infill(&hollowing).expect("it is filled");
+    assert_eq!(infill.pattern, core_volume::InfillPattern::Scaffold);
+    let section_mm2 = infill.wall_mm().powi(2);
+    let round_mm2 = std::f32::consts::PI;
+    assert!((section_mm2 - round_mm2).abs() < 1e-2, "{section_mm2} mm2");
+}
+
+#[test]
 fn props_inside_the_cavity_do_not_speak_against_the_file() {
     let file = std::fs::File::open(SCENE.replace("cube.lys", "named.lyt")).expect("the fixture");
     let cube = std::fs::read(SCENE.replace("cube.lys", "open-cube.obj")).expect("its model");

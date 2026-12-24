@@ -540,6 +540,17 @@ mod tests {
     }
 
     #[test]
+    fn a_lattice_is_one_only_where_the_cavity_is_filled() {
+        let read = |filled| {
+            let strut = serde_json::json!({"mm": 2, "interval": 8.7, "type": "lattice"});
+            let said = serde_json::json!({"infillEnabled": filled, "infillStrut": strut});
+            let hollowing: Hollowing = serde_json::from_value(said).expect("it reads");
+            hollowing.lattice().map(|lattice| lattice.strut_mm)
+        };
+        assert_eq!([read(true), read(false)], [Some(2.0), None]);
+    }
+
+    #[test]
     fn only_a_way_from_the_scene_is_one() {
         let way = |relative: &str| {
             let relative = Some(relative.to_owned());

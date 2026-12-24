@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::f32::consts::FRAC_PI_4;
 use std::io::{Cursor, Read, Seek};
 use std::iter;
 use std::path::Path;
@@ -11,11 +12,11 @@ use core_geometry::{
 };
 use core_mesh_io::{ModelFile, loader_for_extension};
 use core_volume::{
-    Boolean, Cancel, HollowSettings, Hollowed, Shell, VolumeError, combine, hollow_at_scale,
-    walled_by,
+    Boolean, Cancel, HollowSettings, Hollowed, InfillPattern, InfillSettings, Shell, VolumeError,
+    combine, hollow_at_scale, walled_by,
 };
 use rayon::prelude::*;
-use scene_lychee::{End, Model, Scene};
+use scene_lychee::{End, Hollowing, Lattice, Model, Scene};
 
 use super::super::{Beside, ProjectError, Summary};
 use super::blockers::blockers;
@@ -60,6 +61,9 @@ pub(super) fn bodies<'a, R: Read + Seek>(
 
 /// How far the size of a file may be off what the scene says and be the same model, mm.
 const SAME_SIZE_MM: f32 = 0.05;
+
+/// The least cell of an infill, mm: the struts in a cavity grow by the cube of what it goes under.
+const LEAST_CELL_MM: f32 = 2.0;
 
 /// How near its model a contact is to be held by it, mm.
 const HELD_MM: f32 = 0.5;
@@ -200,7 +204,7 @@ impl Body {
         let wall_mm = model.hollowing.wall_mm;
         let settings = HollowSettings {
             thickness_mm: wall_mm,
-            infill: None,
+            infill: infill(&model.hollowing),
             blockers: walled_by(&blockers(model, transform), wall_mm).collect(),
             ..HollowSettings::default()
         };
@@ -244,6 +248,18 @@ fn wound_inwards(cavity: &Mesh) -> Mesh {
     cavity
 }
 
+/// What Lychee leaves in the cavity, which Encrust has as its scaffold: Lychee's struts are round,
+/// so ours are as strong at the side of a square of their section.
+pub(super) fn infill(hollowing: &Hollowing) -> Option<InfillSettings> {
+    let Lattice { strut_mm, cell_mm } = hollowing.lattice()?;
+    let across = strut_mm * FRAC_PI_4.sqrt() / cell_mm;
+    (across > 0.0 && across < 1.0).then(|| InfillSettings {
+        pattern: InfillPattern::Scaffold,
+        cell_mm: cell_mm.max(LEAST_CELL_MM),
+        density: 3.0 * across.powi(2) - 2.0 * across.powi(3),
+    })
+}
+
 /// The shell of each of `models` where it stands, made of its one of `bodies` and built once for
 /// all copies of one size kept solid in the same places.
 pub(super) fn shells(
@@ -257,6 +273,7 @@ pub(super) fn shells(
             if !model.hollowing.enabled || !body.prints(model) {
                 return Ok(None);
             }
+            let lattice = model.hollowing.lattice();
             let kept = (model.blockers.iter())
                 .flat_map(|blocker| blocker.matrix.to_cols_array().into_iter())
                 .chain(
@@ -267,6 +284,7 @@ pub(super) fn shells(
                 );
             let asked = (model.scale.to_array().into_iter())
                 .chain([model.hollowing.wall_mm])
+                .chain(lattice.map_or([0.0; 2], |it| [it.strut_mm, it.cell_mm]))
                 .chain(kept)
                 .map(f32::to_bits)
                 .collect();

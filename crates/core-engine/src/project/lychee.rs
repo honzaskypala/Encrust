@@ -18,7 +18,7 @@ use rayon::prelude::*;
 use scene_lychee::{Model, Plate, Scene};
 
 use self::blockers::blockers;
-use self::bodies::{Body, bodies, key, shells};
+use self::bodies::{Body, bodies, infill, key, shells};
 use self::cuts::cut;
 use self::drains::drains;
 use self::groups::Groups;
@@ -121,9 +121,14 @@ fn object(
             ..ObjectHollowState::default()
         },
         // Hollowing it again has to ask for the wall it came with.
-        own_hollow: shell.as_ref().map(|_| HollowState {
-            thickness_mm: model.hollowing.wall_mm,
-            ..HollowState::default()
+        own_hollow: shell.as_ref().map(|_| {
+            let infill = infill(&model.hollowing);
+            HollowState {
+                thickness_mm: model.hollowing.wall_mm,
+                infill_on: infill.is_some(),
+                infill: infill.unwrap_or_default(),
+                ..HollowState::default()
+            }
         }),
         own_drain: None,
         own_supports: Vec::new(),

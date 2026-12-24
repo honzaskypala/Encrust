@@ -57,6 +57,26 @@ pub struct Hollowing {
     pub enabled: bool,
     #[serde(rename = "outer")]
     pub wall_mm: Scalar,
+    #[serde(rename = "infillEnabled")]
+    is_filled: bool,
+    #[serde(rename = "infillStrut")]
+    infill: Option<Lattice>,
+}
+
+impl Hollowing {
+    /// What the cavity is filled with, where it is.
+    pub fn lattice(&self) -> Option<Lattice> {
+        self.infill.filter(|_| self.is_filled)
+    }
+}
+
+/// Struts along the edges of cubes, which Lychee can leave in a cavity.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Lattice {
+    #[serde(rename = "mm")]
+    pub strut_mm: Scalar,
+    #[serde(rename = "interval")]
+    pub cell_mm: Scalar,
 }
 
 /// What a blocker is, 10 mm across before its matrix.
