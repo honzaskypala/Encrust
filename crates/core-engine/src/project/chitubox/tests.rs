@@ -275,6 +275,21 @@ fn a_slanted_strut_is_a_limb_where_nothing_else_holds_what_is_over_it() {
 }
 
 #[test]
+fn a_stub_of_a_pillar_in_its_foot_is_no_brace() {
+    // A tip so near the plate that its cone ends in the foot, and the pillar under it with it.
+    let at = |z| Vec3::new(0.0, 0.0, z);
+    let parts = vec![
+        tip(at(-5.0), at(-6.7)),
+        part(PartKind::Pillar, at(-6.7), at(-6.5), [0.5, 0.5]),
+        part(PartKind::Foot, at(-6.5), at(-7.5), [3.0, 4.0]),
+    ];
+    let body = body(cube(), 2.5, parts, None);
+    let groups = Groups::of(std::iter::once(&body.standing));
+    assert_eq!(body.stood(&groups).0.supports.frozen.len(), 1);
+    assert!(!groups.table()[0].profile.bracing.enabled);
+}
+
+#[test]
 fn a_branch_low_on_a_tall_trunk_stands_on_it_so_the_trunk_is_braced_to_its_top() {
     let at = |x, z| Vec3::new(x, 0.0, z);
     let mut parts = pillar_on(-30.0, at(0.0, -7.0)).to_vec();

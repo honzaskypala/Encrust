@@ -143,7 +143,7 @@ impl Builder<'_> {
         let props = self.props(&standing.trees, &mut used);
         standing.trees.extend(props);
         standing.left_out_mm = (self.frame.struts.iter().zip(used))
-            .filter(|(strut, used)| !used && strut.part.kind == PartKind::Pillar)
+            .filter(|(strut, used)| !used && strut.leans())
             .map(|(strut, _)| strut.radius_mm() * 2.0)
             .collect();
         standing
