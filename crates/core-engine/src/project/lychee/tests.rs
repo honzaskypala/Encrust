@@ -366,17 +366,34 @@ fn a_mini_support_runs_straight_between_its_ends() {
 }
 
 #[test]
-fn a_shape_raft_is_a_slab_and_a_net_of_lines_joins_the_feet() {
-    let style = |style: &str| {
-        raft(&scene_lychee::Raft {
+fn a_raft_is_a_slab_of_the_outline_it_had_and_a_net_of_lines_joins_the_feet() {
+    let taken = |style: &str| {
+        let taken = raft(&scene_lychee::Raft {
             enabled: true,
             thickness_mm: 1.0,
             style: style.to_owned(),
-        })
-        .style
+        });
+        (taken.style, taken.shape)
     };
-    assert_eq!(style("vectorielWall"), RaftStyle::Skates);
-    assert_eq!(style("triangle"), RaftStyle::Connected);
+    let shaped = (RaftStyle::Skates, RaftShape::Hull);
+    for style in [
+        "vectoriel",
+        "vectorielWall",
+        "pixelate",
+        "pixelateRound",
+        "cylinder",
+    ] {
+        assert_eq!(taken(style), shaped, "{style}");
+    }
+    for style in ["cube", "rectangle"] {
+        assert_eq!(
+            taken(style),
+            (RaftStyle::Skates, RaftShape::Rectangle),
+            "{style}"
+        );
+    }
+    assert_eq!(taken("grid"), (RaftStyle::Grid, RaftShape::Rectangle));
+    assert_eq!(taken("triangle").0, RaftStyle::Connected);
 }
 
 /// A text is drawn by Lychee, so a scene without meshes says nothing of its shape.

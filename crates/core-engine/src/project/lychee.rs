@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use core_geometry::{Mesh, Quat, Region, Scalar, Transform, Vec3, placed_aabb};
 use core_volume::Shell;
-use printer_profiles::{Raft, RaftStyle};
+use printer_profiles::{Raft, RaftShape, RaftStyle};
 use rayon::prelude::*;
 use scene_lychee::{Model, Plate, Scene};
 
@@ -143,16 +143,22 @@ fn placement(model: &Model, plate: Option<&Plate>, mesh: &Mesh) -> Transform {
     }
 }
 
-/// Lychee's "Shape" rafts are a slab under the whole model, and its "Line triangle" a net of strips
-/// between the feet, as any other it has is taken.
+/// Lychee's rafts are slabs under the whole model, told apart by their outline; its "Line triangle"
+/// alone is a net of strips between the feet, as any it may get is taken.
 fn raft(raft: &scene_lychee::Raft) -> Raft {
     let default = Raft::default();
+    let (style, shape) = match raft.style.as_str() {
+        "vectoriel" | "vectorielWall" | "pixelate" | "pixelateRound" | "cylinder" => {
+            (RaftStyle::Skates, RaftShape::Hull)
+        }
+        "cube" | "rectangle" => (RaftStyle::Skates, RaftShape::Rectangle),
+        "grid" => (RaftStyle::Grid, RaftShape::Rectangle),
+        _ => (RaftStyle::Connected, default.shape),
+    };
     Raft {
         enabled: raft.enabled,
-        style: match raft.style.as_str() {
-            "vectoriel" | "vectorielWall" => RaftStyle::Skates,
-            _ => RaftStyle::Connected,
-        },
+        style,
+        shape,
         thickness_mm: if raft.thickness_mm > 0.0 {
             raft.thickness_mm
         } else {
