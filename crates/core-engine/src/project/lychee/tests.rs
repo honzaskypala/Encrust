@@ -34,6 +34,14 @@ fn on_plate(project: &Project, tree: &SupportTree) -> (Vec3, Vec<Vec3>) {
     (placed.landing().base, joints)
 }
 
+/// A cube of 10 mm Lychee made itself, on the first plate.
+pub(super) fn made_box() -> Model {
+    let file = std::fs::File::open(SCENE.replace("cube.lys", "named.lyt")).expect("the fixture");
+    let mut made = Scene::open(file).expect("opens").models()[2].clone();
+    made.plate = 0;
+    made
+}
+
 #[test]
 fn a_model_stands_as_far_from_the_middle_of_its_plate_as_in_lychee() {
     let project = opened();
@@ -497,6 +505,30 @@ fn boxes_under_one_name_keep_their_own_sizes() {
 }
 
 #[test]
+fn a_hole_stands_nowhere_but_in_what_it_was_taken_out_of() {
+    let body = Body::sound(&core_geometry::cuboid(Vec3::splat(-5.0), Vec3::splat(5.0)));
+    let solid = Model {
+        scale: Vec3::ONE,
+        rotation_deg: Vec3::ZERO,
+        ..made_box()
+    };
+    let hole = Model {
+        is_hole: true,
+        scale: Vec3::new(0.4, 0.4, 2.0),
+        ..solid.clone()
+    };
+    let groups = Groups::of(std::iter::empty());
+    let (objects, meshes) =
+        stood(&[solid, hole], &[], &[&body, &body], &groups).expect("they are sound");
+    assert_eq!((objects.len(), meshes.len()), (1, 1));
+    let volume = signed_volume(&meshes[0].source);
+    assert!(
+        (volume - 840.0).abs() < 1e-2,
+        "less 4 x 4 x 10 mm: {volume}"
+    );
+}
+
+#[test]
 fn props_inside_the_cavity_do_not_speak_against_the_file() {
     let file = std::fs::File::open(SCENE.replace("cube.lys", "named.lyt")).expect("the fixture");
     let cube = std::fs::read(SCENE.replace("cube.lys", "open-cube.obj")).expect("its model");
@@ -522,7 +554,11 @@ fn a_wall_that_cannot_be_built_is_refused() {
     let mut models = scene.models()[..1].to_vec();
     models[0].hollowing.wall_mm = 0.0;
     let bodies = bodies(&mut scene, &models, &|_| Some(cube.clone())).expect("the cube reads");
-    let refused = shells(&models, &[Transform::default()], &bodies);
+    let refused = shells(
+        &models,
+        &[Transform::default()],
+        &[&bodies[&key(&models[0])]],
+    );
     assert!(matches!(refused, Err(ProjectError::NotHollowed { .. })));
 }
 

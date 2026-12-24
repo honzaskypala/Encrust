@@ -75,6 +75,8 @@ struct Object {
     repair: Option<Repair>,
     restrictions: Option<Restrictions>,
     library: Option<Library>,
+    #[serde(default)]
+    is_hole: bool,
 }
 
 fn yes() -> bool {
@@ -331,6 +333,7 @@ impl Object {
             relative: self.properties.way(),
             size: self.dimension.map(Vec3::from),
             primitive,
+            is_hole: self.is_hole,
             mended: self.repair.unwrap_or_default().fill_holes,
             mesh: self.properties.hash,
             plate,
@@ -463,7 +466,7 @@ mod tests {
         let xyz = serde_json::json!({"x": 8.0, "y": 8.0, "z": 8.0});
         let mut object = serde_json::json!({
             "name": kind, "type": kind, "properties": {"hash": kind}, "dimension": xyz,
-            "position": xyz, "rotation": xyz, "scale": xyz,
+            "position": xyz, "rotation": xyz, "scale": xyz, "isHole": kind == "cylinder",
         });
         for (name, value) in properties.as_object().expect("numbers by name") {
             object["properties"][name] = value.clone();
@@ -533,7 +536,7 @@ mod tests {
         let object = object("libraryFile", &serde_json::json!({"file": file}));
         let model = object.model(0, Vec::new(), Vec::new());
         assert_eq!(model.file.as_deref(), Some("test.stl"));
-        assert_eq!(model.relative, None);
+        assert_eq!((model.relative, model.is_hole), (None, false));
     }
 
     #[test]

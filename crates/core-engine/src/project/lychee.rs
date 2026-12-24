@@ -3,6 +3,7 @@
 
 mod blockers;
 mod bodies;
+mod cuts;
 mod drains;
 mod groups;
 mod trees;
@@ -18,6 +19,7 @@ use scene_lychee::{Model, Plate, Scene};
 
 use self::blockers::blockers;
 use self::bodies::{Body, bodies, key, shells};
+use self::cuts::cut;
 use self::drains::drains;
 use self::groups::Groups;
 use self::trees::{Stood, stand};
@@ -33,17 +35,10 @@ pub(super) fn read<R: Read + Seek>(source: R, beside: Beside<'_>) -> Result<Proj
     let models = scene.models().to_vec();
     let plates = scene.plates().to_vec();
     let bodies = bodies(&mut scene, &models, beside)?;
-    let transforms: Vec<Transform> = (models.par_iter())
-        .map(|model| placement(model, plates.get(model.plate), &bodies[&key(model)].source))
-        .collect();
-    let shells = shells(&models, &transforms, &bodies)?;
-
-    let groups = Groups::of(models.iter().flat_map(|model| &model.supports));
-    let (mut objects, meshes): (Vec<_>, Vec<_>) = (models.par_iter().zip(transforms).zip(shells))
-        .map(|((model, transform), shell)| {
-            object(model, transform, (&bodies[&key(model)], shell), &groups)
-        })
-        .unzip();
+    let printed = models.iter().filter(|model| !model.is_hole);
+    let groups = Groups::of(printed.flat_map(|model| &model.supports));
+    let whole: Vec<&Body> = (models.iter()).map(|model| &bodies[&key(model)]).collect();
+    let (mut objects, meshes) = stood(&models, &plates, &whole, &groups)?;
     assign_ids(&mut objects);
 
     let mut manifest = Manifest::new(None, None);
@@ -61,6 +56,29 @@ pub(super) fn read<R: Read + Seek>(source: R, beside: Beside<'_>) -> Result<Proj
         preview: scene.preview(),
         from_middle: true,
     })
+}
+
+/// `models` as they stand on `plates`, each made of its one of `whole`; one that is a hole is
+/// taken out of the rest and stands nowhere.
+fn stood(
+    models: &[Model],
+    plates: &[Plate],
+    whole: &[&Body],
+    groups: &Groups,
+) -> Result<(Vec<ObjectState>, Vec<ModelMeshes>), ProjectError> {
+    let transforms: Vec<Transform> = (models.par_iter().zip(whole))
+        .map(|(model, body)| placement(model, plates.get(model.plate), &body.source))
+        .collect();
+    let cut = cut(models, &transforms, whole)?;
+    let bodies: Vec<&Body> = (cut.iter().zip(whole))
+        .map(|(cut, whole)| cut.as_ref().unwrap_or(whole))
+        .collect();
+    let shells = shells(models, &transforms, &bodies)?;
+    Ok((models.par_iter().zip(transforms))
+        .zip(bodies.into_par_iter().zip(shells))
+        .filter(|((model, _), (body, _))| body.prints(model))
+        .map(|((model, transform), body)| object(model, transform, body, groups))
+        .unzip())
 }
 
 fn object(

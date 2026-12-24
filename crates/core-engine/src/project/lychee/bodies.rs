@@ -10,7 +10,10 @@ use core_geometry::{
     mend, orient_outward, placed_aabb, remove_duplicate_faces, signed_volume, weld,
 };
 use core_mesh_io::{ModelFile, loader_for_extension};
-use core_volume::{Cancel, HollowSettings, Hollowed, Shell, hollow_at_scale, walled_by};
+use core_volume::{
+    Boolean, Cancel, HollowSettings, Hollowed, Shell, VolumeError, combine, hollow_at_scale,
+    walled_by,
+};
 use rayon::prelude::*;
 use scene_lychee::{End, Model, Scene};
 
@@ -130,6 +133,42 @@ fn meets_supports(mesh: &Mesh, model: &Model) -> bool {
 }
 
 impl Body {
+    /// This with `taken` out of it, all in its own space: with no faces where that is all of it.
+    pub(super) fn without(&self, taken: Vec<Mesh>) -> Result<Self, VolumeError> {
+        let models: Vec<Mesh> = iter::once(Mesh::clone(&self.source)).chain(taken).collect();
+        let mesh = match combine(&models, Boolean::Difference, Cancel::never()) {
+            Ok(cut) => {
+                if let Some(voxel_mm) = cut.voxel_mm {
+                    tracing::warn!(
+                        voxel_mm,
+                        "a hole was cut on a lattice: the model is no solid"
+                    );
+                }
+                cut.mesh
+            }
+            Err(VolumeError::NothingLeft) => Mesh::default(),
+            Err(error) => return Err(error),
+        };
+        Ok(Self {
+            summary: Summary {
+                diagnostics: diagnose(&mesh),
+                ..self.summary.clone()
+            },
+            source: Arc::new(mesh),
+            cavity: self.cavity.clone(),
+        })
+    }
+
+    /// Whether anything of `model`, which this is of, stands on the plate.
+    pub(super) fn prints(&self, model: &Model) -> bool {
+        !model.is_hole && !self.source.faces.is_empty()
+    }
+
+    #[cfg(test)]
+    pub(super) fn sound(mesh: &Mesh) -> Self {
+        Self::of(mesh, false, None)
+    }
+
     /// `mesh` readied as an imported model is, its holes closed too where it is to be `mended`.
     fn of(mesh: &Mesh, mended: bool, cavity: Option<Mesh>) -> Self {
         let mut welded = weld(mesh, DEFAULT_WELD_TOLERANCE);
@@ -205,20 +244,19 @@ fn wound_inwards(cavity: &Mesh) -> Mesh {
     cavity
 }
 
-/// The shell of each of `models` where it stands, built once for all copies of one size kept solid
-/// in the same places.
+/// The shell of each of `models` where it stands, made of its one of `bodies` and built once for
+/// all copies of one size kept solid in the same places.
 pub(super) fn shells(
     models: &[Model],
     transforms: &[Transform],
-    bodies: &HashMap<Key<'_>, Body>,
+    bodies: &[&Body],
 ) -> Result<Vec<Option<Shell>>, ProjectError> {
-    let mut built: HashMap<(Key<'_>, Vec<u32>), Option<Shell>> = HashMap::new();
-    (models.iter().zip(transforms))
-        .map(|(model, transform)| {
-            let body = bodies.get(&key(model));
-            let Some(body) = body.filter(|_| model.hollowing.enabled) else {
+    let mut built: HashMap<(*const Mesh, Vec<u32>), Option<Shell>> = HashMap::new();
+    (models.iter().zip(transforms).zip(bodies))
+        .map(|((model, transform), body)| {
+            if !model.hollowing.enabled || !body.prints(model) {
                 return Ok(None);
-            };
+            }
             let kept = (model.blockers.iter())
                 .flat_map(|blocker| blocker.matrix.to_cols_array().into_iter())
                 .chain(
@@ -232,7 +270,7 @@ pub(super) fn shells(
                 .chain(kept)
                 .map(f32::to_bits)
                 .collect();
-            match built.entry((key(model), asked)) {
+            match built.entry((Arc::as_ptr(&body.source), asked)) {
                 Entry::Occupied(shell) => Ok(shell.get().clone()),
                 Entry::Vacant(place) => Ok(place.insert(body.shell(model, *transform)?).clone()),
             }

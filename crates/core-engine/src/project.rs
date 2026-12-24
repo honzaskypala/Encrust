@@ -191,6 +191,11 @@ pub enum ProjectError {
     OtherModel { model: String, file: String },
     #[error(transparent)]
     Model(#[from] core_mesh_io::MeshIoError),
+    #[error("the objects that are holes cannot be taken out of {model}")]
+    NotCut {
+        model: String,
+        source: core_volume::VolumeError,
+    },
     #[error("{model} cannot be hollowed as the scene asks")]
     NotHollowed {
         model: String,

@@ -24,6 +24,8 @@ pub struct Model {
     pub size: Option<Vec3>,
     /// The solid it is where Lychee made it, which a scene without meshes keeps no more of.
     pub primitive: Option<Primitive>,
+    /// Whether it is taken out of the models it stands in, and not printed itself.
+    pub is_hole: bool,
     /// Whether Lychee closed the holes in the surface that file holds.
     pub mended: bool,
     /// Index into the scene's plates.
