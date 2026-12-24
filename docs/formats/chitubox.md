@@ -2,8 +2,10 @@
 
 A plate prepared in Chitubox Basic: the models as they stand, their supports body by body, and a
 picture. Nothing here is published by its vendor. It was established from two projects and checked on
-126 files by six authors, 148 models with 113,000 support bodies, none of which departs from it.
-The project of Chitubox Pro (`.ctp`, magic `0xAB231253`) is another format and is not read.
+126 files by six authors, 148 models with 113,000 support bodies, none of which departs from it, and
+on some 40 scenes made for it in CHITUBOX One 1.4.1, 17 of them layer by layer against its own slices.
+The `.ctp` (magic `0xAB231253`), which CHITUBOX One saves unless told otherwise, is another format and
+is not read.
 
 ## Container
 
@@ -29,7 +31,8 @@ The table holds 680 bytes a model:
 | 280 | `u32` | varies; not understood |
 
 The rest is zero. The size of the plate, the printer, the resin and the print settings are not in the
-file.
+file, nor whether a model was hidden. A model on a second platform is that much further along x, 255 or
+257 mm on the two plates tried: nothing says it stood on another, and it opens beside the plate.
 
 ## Mesh
 

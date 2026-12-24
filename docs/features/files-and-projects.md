@@ -47,8 +47,10 @@ Part of [what Encrust can do](../features.md).
 - Open other 3D formats (STEP, PLY, AMF and so on).
 - Open a 3MF whose model is not UTF-8, such as an object named in Latin-1: it is refused
   as malformed.
-- Open a project of Chitubox Pro (`.ctp`). A `.chitubox` holds no printer, resin or print settings, and
-  what was hollowed, drilled or turned in Chitubox cannot be undone here: the file keeps the result.
+- Open a `.ctp`, which CHITUBOX One and Pro save unless `.chitubox` is picked in the dialog. A
+  `.chitubox` holds no printer, resin or print settings, models of a second platform open beside the
+  plate (**Arrange** moves them on), and what was hollowed, drilled or turned in Chitubox cannot be
+  undone here: the file keeps the result.
 - Open a project saved by version 3 or older of the project format.
 - Open a project saved by Encrust 0.11 or later in Encrust 0.10 or earlier.
 
