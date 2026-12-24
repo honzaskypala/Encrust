@@ -13,17 +13,23 @@ pub(super) fn drains(holes: &[Hole], mesh: &Mesh, transform: Transform) -> Vec<D
         return Vec::new();
     }
     let bvh = Bvh::build(mesh);
-    // A scene sizes a hole on the plate, a project in the model's own space.
-    let least_scale = transform.least_scale();
     (holes.iter())
         .filter(|hole| can_be_drilled(hole))
-        .map(|hole| Hole {
-            diameter_mm: hole.diameter_mm / least_scale,
-            depth_mm: hole.depth_mm / least_scale,
-            ..*hole
-        })
-        .map(|hole| drain(hole, mesh, &bvh))
+        .map(|hole| drain(in_own_space(hole, transform), mesh, &bvh))
         .collect()
+}
+
+/// A scene sizes a hole on the plate, a project in the model's own space: a stretched model makes
+/// an oval of a round one, which is taken to the same area.
+fn in_own_space(hole: &Hole, transform: Transform) -> Hole {
+    let way = outward(hole).normalize_or_zero();
+    let volume = transform.linear().determinant().abs();
+    let across = (volume * (transform.normal_matrix() * way).length()).sqrt();
+    Hole {
+        diameter_mm: hole.diameter_mm / across,
+        depth_mm: hole.depth_mm / (transform.linear() * way).length(),
+        ..*hole
+    }
 }
 
 /// Whether `hole` has a size and a way in: one without them would keep the rest from being drilled.
@@ -180,6 +186,27 @@ mod tests {
         let drain = drilled(hole(Vec3::new(5.0, 5.0, 10.0), Vec3::Z), 0.5);
         assert!((drain.diameter_mm - 4.0).abs() < 1e-5, "2 mm once halved");
         assert!((drain.depth_mm - 2.0 * DEPTH_MM).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_hole_in_a_model_stretched_unevenly_keeps_its_area_and_depth_on_the_plate() {
+        let scale = Vec3::new(1.0, 1.5, 0.7);
+        let transform = Transform {
+            scale,
+            ..Transform::default()
+        };
+        let mesh = cuboid(Vec3::ZERO, Vec3::splat(10.0));
+        for (at, way) in [
+            (Vec3::new(5.0, 5.0, 10.0), Vec3::Z),
+            (Vec3::new(10.0, 5.0, 5.0), Vec3::X),
+        ] {
+            let drain = drains(&[hole(at, way)], &mesh, transform)[0];
+            let across = scale.element_product() / scale.dot(way);
+            let area = drain.diameter_mm.powi(2) * across;
+            assert!((area - 4.0).abs() < 1e-4, "2 mm across {way}: {area}");
+            let depth = drain.depth_mm * scale.dot(way);
+            assert!((depth - DEPTH_MM).abs() < 1e-4, "along {way}: {depth}");
+        }
     }
 
     #[test]
