@@ -1,4 +1,4 @@
-//! A Chitubox project taken as one of Encrust's (ADR 0517); what is read, and in what space, is
+//! A Chitubox project taken as one of Encrust's (ADR 0521); what is read, and in what space, is
 //! in `docs/formats/chitubox.md`.
 
 mod feet;
@@ -14,6 +14,7 @@ use core_geometry::{
     DEFAULT_WELD_TOLERANCE, Mesh, Region, Transform, diagnose, orient_outward, placed_aabb,
     remove_duplicate_faces, weld,
 };
+use printer_profiles::ranges::support::RAFT_THICKNESS;
 use printer_profiles::{Raft, RaftStyle};
 use rayon::prelude::*;
 use scene_chitubox::{Model, PartKind, Supports};
@@ -132,7 +133,8 @@ fn raft(supports: &Supports) -> Raft {
     Raft {
         enabled: (supports.parts.iter()).any(|part| part.kind == PartKind::Raft),
         style: RaftStyle::Skates,
-        thickness_mm: supports.raft_mm.unwrap_or(default.thickness_mm),
+        thickness_mm: (supports.raft_mm.unwrap_or(default.thickness_mm))
+            .clamp(*RAFT_THICKNESS.start(), *RAFT_THICKNESS.end()),
         ..default
     }
 }

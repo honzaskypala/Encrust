@@ -200,10 +200,13 @@ fn every_group_is_a_profile_encrust_takes() {
     let mut parts = pillar(Vec3::new(0.0, 0.0, -7.0)).to_vec();
     parts.push(tip(Vec3::new(0.0, 0.0, -5.0), Vec3::new(0.0, 0.0, -7.0)));
     parts.push(part(PartKind::Foot, nought, nought, [0.0, 0.0]));
-    for part in parts.clone() {
+    // As drawn, and with every size at nought or huge, which a file may hold and a profile may not.
+    for (part, (size, along)) in (parts.clone().into_iter())
+        .flat_map(|part| [(0.0, 3.0), (500.0, 6.0)].map(|other| (part, other)))
+    {
         parts.push(Part {
-            radii_mm: [0.0, 0.0],
-            ends: part.ends.map(|end| end + Vec3::X * 3.0),
+            radii_mm: [size, size],
+            ends: part.ends.map(|end| end + Vec3::X * along),
             ..part
         });
     }
@@ -218,8 +221,12 @@ fn every_group_is_a_profile_encrust_takes() {
         },
     });
     let groups = Groups::of(std::iter::once(&body.standing)).table();
-    assert_eq!(groups.len(), 2);
-    for group in groups {
+    assert_eq!(groups.len(), 3);
+    for (mut group, raft_mm) in groups.into_iter().zip([0.0, 1.0, 500.0]) {
+        group.profile.raft = raft(&Supports {
+            raft_mm: Some(raft_mm),
+            ..Supports::default()
+        });
         let path = std::path::Path::new(&group.name);
         let text = group.profile.to_toml_string(path).expect("it writes");
         SupportProfile::from_toml_str(&text, path).expect("it is valid");

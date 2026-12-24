@@ -1,14 +1,13 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
+use std::ops::RangeInclusive;
 
 use core_geometry::{FastMap, Scalar};
+use printer_profiles::ranges::support as ranges;
 use printer_profiles::{ContactShape, PlatformShape, SupportProfile};
 
 use super::super::Group;
 use super::trees::{Contact, Standing};
-
-/// Nothing of a support is built thinner than this, mm: a profile refuses a size of nought.
-const LEAST_MM: Scalar = 0.05;
 
 /// The sizes one support was made with, in hundredths of a millimetre: supports of one preset
 /// differ by rounding alone.
@@ -41,24 +40,25 @@ impl Sizes {
     /// `stock` made to these sizes.
     pub(super) fn profile(&self, stock: &SupportProfile) -> SupportProfile {
         let mut profile = stock.clone();
-        let pillar_mm = mm(self.pillar);
-        let foot_mm = mm(self.foot.across).max(pillar_mm);
+        let pillar_mm = held(self.pillar, ranges::PILLAR_DIAMETER);
+        let foot_mm = held(self.foot.across, ranges::FOOT_DIAMETER).max(pillar_mm);
         profile.tip.shape = if self.has_ball {
             ContactShape::Sphere
         } else {
             ContactShape::Plane
         };
-        profile.tip.contact_diameter_mm = mm(self.contact);
-        profile.tip.contact_depth_mm = self.contact_depth as Scalar / 100.0;
+        profile.tip.contact_diameter_mm = held(self.contact, ranges::CONTACT_DIAMETER);
+        profile.tip.contact_depth_mm = held(self.contact_depth, ranges::BITE);
         profile.middle.diameter_mm = pillar_mm;
         profile.bottom.shape = if self.foot.is_square {
             PlatformShape::Cube
         } else {
             PlatformShape::Cylinder
         };
-        profile.bottom.lower_diameter_mm = mm(self.flare).clamp(pillar_mm, foot_mm);
+        profile.bottom.lower_diameter_mm =
+            held(self.flare, ranges::FLARE_DIAMETER).clamp(pillar_mm, foot_mm);
         profile.bottom.platform_diameter_mm = foot_mm;
-        profile.bottom.platform_thickness_mm = mm(self.foot.thickness);
+        profile.bottom.platform_thickness_mm = held(self.foot.thickness, ranges::FOOT_THICKNESS);
         // Chitubox draws a pillar as wide at its foot as at its top.
         profile.branching.max_trunk_diameter_mm = pillar_mm;
         // A pillar between two walls was given its width by hand, and buttresses were not there.
@@ -119,10 +119,11 @@ impl Groups {
                 let name = format!("Chitubox {} ({} mm)", number + 1, mm(sizes.contact));
                 let mut profile = sizes.profile(&stock);
                 profile.name.clone_from(&name);
-                profile.top.length_mm = mm(*head);
+                profile.top.length_mm = held(*head, ranges::TOP_LENGTH);
                 profile.bracing.enabled = self.brace.is_some();
                 if let Some(brace) = self.brace {
-                    profile.bracing.diameter_mm = mm(brace).min(mm(sizes.pillar));
+                    profile.bracing.diameter_mm =
+                        held(brace, ranges::BRACE_DIAMETER).min(profile.middle.diameter_mm);
                 }
                 Group {
                     profile,
@@ -145,6 +146,11 @@ pub(super) fn commonest<T: Ord>(sizes: impl IntoIterator<Item = T>) -> Option<T>
         .map(|(size, _)| size)
 }
 
+/// The nearest size to that of a project which a profile takes.
+fn held(hundredths: u32, range: RangeInclusive<Scalar>) -> Scalar {
+    mm(hundredths).clamp(*range.start(), *range.end())
+}
+
 fn mm(hundredths: u32) -> Scalar {
-    (hundredths as Scalar / 100.0).max(LEAST_MM)
+    hundredths as Scalar / 100.0
 }
