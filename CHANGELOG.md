@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.12.0](https://github.com/honzaskypala/Encrust/compare/v0.11.0...v0.12.0) (2026-12-24)
+
+
+### ✨ New
+
+* **app:** offer the Czech koruna among a resin's currencies ([#343](https://github.com/honzaskypala/Encrust/issues/343)) ([31ed065](https://github.com/honzaskypala/Encrust/commit/31ed065667826ca0fcb576fbbf8a887d81382bea))
+* **mobile:** Enhance app and web features for mobile and tablet usability ([#335](https://github.com/honzaskypala/Encrust/issues/335)) ([47b062e](https://github.com/honzaskypala/Encrust/commit/47b062e85194ca59650fcbbeedf2f1d7c7034636))
+
+
+### 🐛 Fixed
+
+* **app:** keep Encrust running when a file dialog is resized on macOS ([#341](https://github.com/honzaskypala/Encrust/issues/341)) ([8c8acea](https://github.com/honzaskypala/Encrust/commit/8c8acea8b1f018c3442dbfabb33ad29c6a0a5a41))
+* **app:** show kg whole in the list of a resin's price units ([#336](https://github.com/honzaskypala/Encrust/issues/336)) ([d50c72f](https://github.com/honzaskypala/Encrust/commit/d50c72f43e86a0a10bd573ddc94021037817dbc3))
+* keep what a run was asked for, in projects, recipes and MCP jobs ([#340](https://github.com/honzaskypala/Encrust/issues/340)) ([e3ea2cb](https://github.com/honzaskypala/Encrust/commit/e3ea2cb3e92abbeb93f0dd76afbe80ab4eab8799))
+* **web:** ship the browser module in parts under the host's file limit ([d2cdb6c](https://github.com/honzaskypala/Encrust/commit/d2cdb6c31aa587ebf36ec2b01126a70d226ee341))
+
 ## [0.11.0](https://github.com/vvvlladimir/Encrust/compare/v0.10.0...v0.11.0) (2026-12-18)
 
 
