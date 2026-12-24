@@ -11,8 +11,8 @@ use std::io::{Read, Seek};
 use std::sync::Arc;
 
 use core_geometry::{
-    DEFAULT_WELD_TOLERANCE, Mesh, Region, Transform, diagnose, orient_outward, placed_aabb,
-    remove_duplicate_faces, weld,
+    DEFAULT_SEAM_TOLERANCE, DEFAULT_WELD_TOLERANCE, Mesh, Region, Transform, diagnose,
+    orient_outward, placed_aabb, remove_duplicate_faces, stitch_seams, weld,
 };
 use printer_profiles::ranges::support::RAFT_THICKNESS;
 use printer_profiles::{Raft, RaftStyle};
@@ -63,6 +63,8 @@ impl Body {
     fn of(model: Model) -> Self {
         let mut welded = weld(&model.mesh, DEFAULT_WELD_TOLERANCE);
         let doubled = remove_duplicate_faces(&mut welded.mesh);
+        // Chitubox leaves such seams in what it hollows, and a layer there would not close.
+        stitch_seams(&mut welded.mesh, DEFAULT_SEAM_TOLERANCE);
         let orientation = orient_outward(&mut welded.mesh);
         let summary = Summary {
             vertices_merged: welded.vertices_merged,

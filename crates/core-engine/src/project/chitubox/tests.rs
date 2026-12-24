@@ -204,6 +204,21 @@ fn a_tip_that_says_no_depth_is_as_deep_as_it_is_drawn() {
 }
 
 #[test]
+fn a_seam_with_corners_on_one_side_alone_is_closed() {
+    // Chitubox meshes a cavity and its infill so: a corner on an edge the next face has whole.
+    let mut mesh = cube();
+    let [a, b, c] = mesh.faces[0];
+    let middle = mesh.vertices.len() as u32;
+    mesh.vertices
+        .push((mesh.vertices[a as usize] + mesh.vertices[b as usize]) * 0.5);
+    mesh.faces[0] = [a, middle, c];
+    mesh.faces.push([middle, b, c]);
+    assert!(!diagnose(&mesh).is_closed());
+    let diagnostics = stood(mesh, 0.0, Vec::new(), None).summary.diagnostics;
+    assert!(diagnostics.is_closed(), "{diagnostics:?}");
+}
+
+#[test]
 fn every_group_is_a_profile_encrust_takes() {
     let nought = Vec3::new(0.0, 0.0, -10.0);
     let mut parts = pillar(Vec3::new(0.0, 0.0, -7.0)).to_vec();

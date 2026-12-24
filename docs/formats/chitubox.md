@@ -37,6 +37,9 @@ file.
 and turned, sized, hollowed and drilled already: none of that can be taken back. That space, whose
 origin is the middle of the box, is the model's own; the plate is at `min z - lift` in it.
 
+A cavity has corners standing on edges the face beside has whole, and the bars of an infill, closed
+bodies that run into one another and into the wall, do too: Encrust stitches those seams.
+
 ## Supports
 
 | Offset | Type | Value |
