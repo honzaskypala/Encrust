@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom};
 
-use core_geometry::{Mesh, cuboid};
+use core_geometry::Mesh;
 use serde::Deserialize;
 
 use crate::scene::{self, Contents};
-use crate::{LycheeError, Model, Plate, mesh};
+use crate::{LycheeError, Model, Plate, Primitive, mesh};
 
 /// What a Lychee scene is called, without the dot: one with its meshes, and one naming their files.
 pub const EXTENSIONS: [&str; 2] = ["lys", "lyt"];
@@ -100,8 +100,7 @@ impl<R: Read + Seek> Scene<R> {
     /// the scene only names its file.
     pub fn mesh(&mut self, model: &Model) -> Result<Option<Mesh>, LycheeError> {
         let kept = self.mesh_at(&format!("{}.bin", model.mesh))?;
-        let half = model.size.filter(|_| model.is_box).map(|size| size / 2.0);
-        Ok(kept.or_else(|| half.map(|half| cuboid(-half, half))))
+        Ok(kept.or_else(|| model.primitive.map(Primitive::mesh)))
     }
 
     /// The cavity of the mesh of `model` in the same space, where the scene keeps one.

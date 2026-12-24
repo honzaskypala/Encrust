@@ -8,7 +8,7 @@ use serde::Deserialize;
 use super::{
     Blocker, BlockerShape, Contents, End, Hole, Hollowing, Model, Plate, Raft, Support, in_order,
 };
-use crate::LycheeError;
+use crate::{LycheeError, Primitive};
 
 #[derive(Deserialize)]
 pub(super) struct Scene {
@@ -81,17 +81,30 @@ fn yes() -> bool {
     true
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Properties {
     hash: String,
     /// The model's file as the machine that saved the scene named it, with its own separators.
     absolute: Option<String>,
     relative: Option<String>,
+    /// The same, and all there is of a model that comes with Lychee, as a calibration cube.
+    file: Option<String>,
+    diameter: Option<Scalar>,
+    diameter_bottom: Option<Scalar>,
+    diameter_top: Option<Scalar>,
+    height: Option<Scalar>,
+    tube: Option<Scalar>,
+    width_segments: Option<Scalar>,
+    height_segments: Option<Scalar>,
+    radial_segments: Option<Scalar>,
+    tubular_segments: Option<Scalar>,
 }
 
 impl Properties {
     fn file(&self) -> Option<String> {
-        let path = self.absolute.as_ref().or(self.relative.as_ref())?;
+        let paths = [&self.absolute, &self.relative, &self.file];
+        let path = paths.into_iter().find_map(Option::as_ref)?;
         let name = path.rsplit(['/', '\\']).next()?;
         (!name.is_empty()).then(|| name.to_owned())
     }
@@ -268,14 +281,56 @@ impl Scene {
     }
 }
 
+/// Into how many flats a round is cut, kept to what a mesh can be made of.
+fn flats(count: Option<Scalar>) -> Option<usize> {
+    Some((count? as usize).clamp(3, 256))
+}
+
 impl Object {
+    fn primitive(&self) -> Option<Primitive> {
+        let made = &self.properties;
+        Some(match self.kind.as_deref()? {
+            "cube" => Primitive::Box {
+                size: self.dimension?.into(),
+            },
+            "cylinder" => Primitive::Cylinder {
+                bottom_mm: made.diameter_bottom?,
+                top_mm: made.diameter_top?,
+                height_mm: made.height?,
+                sides: flats(made.radial_segments)?,
+            },
+            "cone" => Primitive::Cylinder {
+                bottom_mm: made.diameter?,
+                top_mm: 0.0,
+                height_mm: made.height?,
+                sides: flats(made.width_segments)?,
+            },
+            "sphere" => Primitive::Ball {
+                across_mm: made.diameter?,
+                bands: flats(made.height_segments)?,
+                sides: flats(made.width_segments)?,
+            },
+            "torus" => Primitive::Torus {
+                ring_mm: made.diameter?,
+                tube_mm: made.tube?,
+                steps: flats(made.tubular_segments)?,
+                sides: flats(made.radial_segments)?,
+            },
+            "icosahedron" => Primitive::Icosahedron {
+                across_mm: made.diameter?,
+            },
+            _ => return None,
+        })
+    }
+
     fn model(self, plate: usize, holes: Vec<Hole>, supports: Vec<Support>) -> Model {
+        let primitive = self.primitive();
         Model {
             name: self.name,
             file: self.properties.file(),
             relative: self.properties.way(),
             size: self.dimension.map(Vec3::from),
-            is_box: self.kind.as_deref() == Some("cube"),
+            primitive,
             mended: self.repair.unwrap_or_default().fill_holes,
             mesh: self.properties.hash,
             plate,
@@ -403,15 +458,91 @@ mod tests {
         assert_eq!([Some(2.5), Some(0.9), None].map(across), [2.5, 1.3, 1.3]);
     }
 
+    /// An object of Lychee's "kind" with "properties", as a scene keeps it.
+    fn object(kind: &str, properties: &serde_json::Value) -> Object {
+        let xyz = serde_json::json!({"x": 8.0, "y": 8.0, "z": 8.0});
+        let mut object = serde_json::json!({
+            "name": kind, "type": kind, "properties": {"hash": kind}, "dimension": xyz,
+            "position": xyz, "rotation": xyz, "scale": xyz,
+        });
+        for (name, value) in properties.as_object().expect("numbers by name") {
+            object["properties"][name] = value.clone();
+        }
+        serde_json::from_value(object).expect("a whole object")
+    }
+
+    #[test]
+    fn a_solid_lychee_made_is_read_by_its_numbers() {
+        let read = |kind, properties| object(kind, &properties).primitive();
+        let size = Vec3::splat(8.0);
+        assert_eq!(
+            read("cube", serde_json::json!({})),
+            Some(Primitive::Box { size })
+        );
+        let numbers = serde_json::json!({
+            "diameterTop": 8, "diameterBottom": 14, "height": 15, "radialSegments": 4e9,
+        });
+        let cylinder = Primitive::Cylinder {
+            bottom_mm: 14.0,
+            top_mm: 8.0,
+            height_mm: 15.0,
+            sides: 256,
+        };
+        assert_eq!(read("cylinder", numbers), Some(cylinder));
+        let numbers = serde_json::json!({
+            "diameter": 20, "height": 9, "tube": 4, "widthSegments": 32, "heightSegments": 24,
+            "radialSegments": 12, "tubularSegments": 30,
+        });
+        let kinds = ["cone", "sphere", "torus", "icosahedron", "text"];
+        let [cone, ball, torus, icosahedron, text] = kinds.map(|kind| read(kind, numbers.clone()));
+        assert!(matches!(
+            cone,
+            Some(Primitive::Cylinder {
+                top_mm: 0.0,
+                sides: 32,
+                ..
+            })
+        ));
+        assert!(matches!(
+            ball,
+            Some(Primitive::Ball {
+                bands: 24,
+                sides: 32,
+                ..
+            })
+        ));
+        assert!(matches!(
+            torus,
+            Some(Primitive::Torus {
+                steps: 30,
+                sides: 12,
+                ..
+            })
+        ));
+        assert!(matches!(
+            icosahedron,
+            Some(Primitive::Icosahedron { across_mm: 20.0 })
+        ));
+        assert_eq!(text, None, "its shape is not in its numbers");
+        assert_eq!(read("sphere", serde_json::json!({})), None);
+    }
+
+    #[test]
+    fn a_model_that_comes_with_lychee_is_named_by_its_file() {
+        let file = "/Applications/Lychee.app/stl/test.stl";
+        let object = object("libraryFile", &serde_json::json!({"file": file}));
+        let model = object.model(0, Vec::new(), Vec::new());
+        assert_eq!(model.file.as_deref(), Some("test.stl"));
+        assert_eq!(model.relative, None);
+    }
+
     #[test]
     fn only_a_way_from_the_scene_is_one() {
         let way = |relative: &str| {
-            let (hash, absolute) = (String::new(), None);
             let relative = Some(relative.to_owned());
             (Properties {
-                hash,
-                absolute,
                 relative,
+                ..Properties::default()
             })
             .way()
         };

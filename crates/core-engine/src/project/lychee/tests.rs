@@ -402,7 +402,7 @@ fn a_model_with_neither_mesh_nor_file_is_refused() {
     let file = std::fs::File::open(SCENE.replace("cube.lys", "named.lyt")).expect("the fixture");
     let mut scene = Scene::open(file).expect("opens");
     let mut text = scene.models()[2].clone();
-    text.is_box = false;
+    text.primitive = None;
     let refused = bodies(&mut scene, &[text], &|_| None).map(|_| ());
     assert!(
         matches!(refused, Err(ProjectError::ModelNotKept { .. })),
@@ -486,7 +486,9 @@ fn boxes_under_one_name_keep_their_own_sizes() {
     let mut scene = Scene::open(file).expect("opens");
     let small = scene.models()[2].clone();
     let mut large = small.clone();
-    large.size = Some(Vec3::splat(20.0));
+    let size = Vec3::splat(20.0);
+    large.size = Some(size);
+    large.primitive = Some(scene_lychee::Primitive::Box { size });
     let models = [small, large];
     let bodies = bodies(&mut scene, &models, &|_| None).expect("a box needs no file");
     let volume = |model| signed_volume(&bodies[&key(model)].source);

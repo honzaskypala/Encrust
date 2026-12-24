@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use core_geometry::{Mat4, Scalar, Vec3};
 use serde::Deserialize;
 
-use crate::LycheeError;
+use crate::{LycheeError, Primitive};
 
 /// What every scene is encoded with; how it reads off a file is in `docs/formats/lychee.md`.
 const KEY: &[u8; 36] = b"a8ee1146-8d03-4b69-8a67-59009a3f9ee7";
@@ -22,8 +22,8 @@ pub struct Model {
     pub relative: Option<String>,
     /// The size of the bounding box of its mesh before scale and rotation, mm.
     pub size: Option<Vec3>,
-    /// Whether it is a plain box of that size, which Lychee makes itself and keeps no mesh of.
-    pub is_box: bool,
+    /// The solid it is where Lychee made it, which a scene without meshes keeps no more of.
+    pub primitive: Option<Primitive>,
     /// Whether Lychee closed the holes in the surface that file holds.
     pub mended: bool,
     /// Index into the scene's plates.
