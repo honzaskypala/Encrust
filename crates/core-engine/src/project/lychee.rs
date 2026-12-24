@@ -1,4 +1,4 @@
-//! A Lychee Slicer scene taken as a project (ADR 0517); what is read, and in what space, is in
+//! A Lychee Slicer scene taken as a project (ADR 0521); what is read, and in what space, is in
 //! `docs/formats/lychee.md`.
 
 mod blockers;
@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use core_geometry::{Mesh, Quat, Region, Scalar, Transform, Vec3, placed_aabb};
 use core_volume::Shell;
+use printer_profiles::ranges::support::RAFT_THICKNESS;
 use printer_profiles::{Raft, RaftShape, RaftStyle};
 use rayon::prelude::*;
 use scene_lychee::{Model, Plate, Scene};
@@ -184,6 +185,7 @@ fn raft(raft: &scene_lychee::Raft) -> Raft {
         shape,
         thickness_mm: if raft.thickness_mm > 0.0 {
             raft.thickness_mm
+                .clamp(*RAFT_THICKNESS.start(), *RAFT_THICKNESS.end())
         } else {
             default.thickness_mm
         },

@@ -241,18 +241,24 @@ fn a_support_too_low_for_a_trunk_is_left_to_grow_again() {
 fn every_group_of_a_scene_is_a_profile_encrust_takes() {
     let scene = Scene::open(std::fs::File::open(SCENE).expect("it is there")).expect("opens");
     let supports = &scene.models()[0].supports;
-    // As drawn, and with every size at nought, which a scene may hold and a profile may not.
-    let none = scene_lychee::Support {
-        contact_diameter_mm: 0.0,
-        contact_depth_mm: 0.0,
-        head_mm: 0.0,
-        pillar_diameter_mm: 0.0,
-        column_diameter_mm: 0.0,
-        foot_diameter_mm: 0.0,
-        foot_thickness_mm: 0.0,
+    // As drawn, and with every size at nought or huge, which a scene may hold and a profile may not.
+    let [none, huge] = [0.0, 500.0].map(|size| scene_lychee::Support {
+        contact_diameter_mm: size,
+        contact_depth_mm: size,
+        head_mm: size,
+        pillar_diameter_mm: size,
+        column_diameter_mm: size,
+        foot_diameter_mm: size,
+        foot_thickness_mm: size,
         ..supports[0]
-    };
-    for group in Groups::of(supports.iter().chain([&none])).table() {
+    });
+    let thick = raft(&scene_lychee::Raft {
+        enabled: true,
+        style: "cube".to_owned(),
+        thickness_mm: 500.0,
+    });
+    for mut group in Groups::of(supports.iter().chain([&none, &huge])).table() {
+        group.profile.raft = thick;
         let path = std::path::Path::new(&group.name);
         let text = group.profile.to_toml_string(path).expect("it writes");
         printer_profiles::SupportProfile::from_toml_str(&text, path).expect("it is valid");

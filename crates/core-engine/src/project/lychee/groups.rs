@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, HashMap};
+use std::ops::RangeInclusive;
 
 use core_geometry::Scalar;
+use printer_profiles::ranges::support as ranges;
 use printer_profiles::{Raft, SupportProfile};
 use scene_lychee::{End, Support};
 
@@ -112,15 +114,15 @@ impl Groups {
             name: name.to_owned(),
             ..SupportProfile::default()
         };
-        let pillar_mm = mm(sizes.column);
-        let foot_mm = mm(sizes.foot).max(pillar_mm);
-        profile.tip.contact_diameter_mm = mm(sizes.contact);
-        profile.tip.contact_depth_mm = sizes.contact_depth as Scalar / 100.0;
-        profile.top.length_mm = mm(sizes.head);
+        let pillar_mm = held(sizes.column, ranges::PILLAR_DIAMETER);
+        let foot_mm = held(sizes.foot, ranges::FOOT_DIAMETER).max(pillar_mm);
+        profile.tip.contact_diameter_mm = held(sizes.contact, ranges::CONTACT_DIAMETER);
+        profile.tip.contact_depth_mm = held(sizes.contact_depth, ranges::BITE);
+        profile.top.length_mm = held(sizes.head, ranges::TOP_LENGTH);
         profile.middle.diameter_mm = pillar_mm;
         profile.bottom.lower_diameter_mm = pillar_mm;
         profile.bottom.platform_diameter_mm = foot_mm;
-        profile.bottom.platform_thickness_mm = mm(sizes.foot_thickness);
+        profile.bottom.platform_thickness_mm = held(sizes.foot_thickness, ranges::FOOT_THICKNESS);
         let trunk_mm = profile.branching.max_trunk_diameter_mm;
         profile.branching.max_trunk_diameter_mm = trunk_mm.max(pillar_mm).min(foot_mm);
         // A pillar between two walls was given its width by hand, and buttresses were not there.
@@ -129,10 +131,17 @@ impl Groups {
         profile.bracing.buttress.enabled = false;
         profile.bracing.enabled = self.brace_mm.is_some();
         if let Some(brace_mm) = self.brace_mm {
-            profile.bracing.diameter_mm = brace_mm.min(pillar_mm);
+            let range = ranges::BRACE_DIAMETER;
+            profile.bracing.diameter_mm =
+                brace_mm.clamp(*range.start(), *range.end()).min(pillar_mm);
         }
         profile
     }
+}
+
+/// The nearest size to that of a scene which a profile takes.
+fn held(hundredths: u32, range: RangeInclusive<Scalar>) -> Scalar {
+    (hundredths as Scalar / 100.0).clamp(*range.start(), *range.end())
 }
 
 fn mm(hundredths: u32) -> Scalar {
