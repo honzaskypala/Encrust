@@ -133,6 +133,8 @@ pub struct Support {
     pub contact_depth_mm: Scalar,
     pub head_mm: Scalar,
     pub pillar_diameter_mm: Scalar,
+    /// Across the column that stands straight up from the plate, never less than the pillar.
+    pub column_diameter_mm: Scalar,
     pub foot_diameter_mm: Scalar,
     pub foot_thickness_mm: Scalar,
 }

@@ -177,6 +177,8 @@ struct Foot {
     length: Scalar,
     #[serde(default)]
     join_length: Scalar,
+    #[serde(default)]
+    join_diameter: Scalar,
 }
 
 #[derive(Deserialize)]
@@ -369,6 +371,7 @@ impl RawSupport {
             contact_depth_mm: tip.penetration,
             head_mm: tip.length,
             pillar_diameter_mm: tip.diameter,
+            column_diameter_mm: base.join_diameter.max(tip.diameter),
             foot_diameter_mm: base.diameter,
             foot_thickness_mm: base.length,
         }
@@ -378,6 +381,27 @@ impl RawSupport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A support on the plate whose body is "across" at the foot, or says nothing of that.
+    fn support(across: Option<Scalar>) -> Support {
+        let xyz = serde_json::json!({"x": 0.0, "y": 0.0, "z": 0.0});
+        let head = serde_json::json!({"pointDiameter": 0.4, "diameter": 1.3, "length": 3.0});
+        let mut base = serde_json::json!({"diameter": 9.0, "length": 0.5, "joinLength": 4.0});
+        if let Some(across) = across {
+            base["joinDiameter"] = across.into();
+        }
+        let support = serde_json::json!({
+            "isBaseTip": false, "tip": xyz, "base": xyz, "settings": {"tip": head, "base": base},
+        });
+        let support: RawSupport = serde_json::from_value(support).expect("a whole support");
+        support.read(&HashMap::new())
+    }
+
+    #[test]
+    fn a_column_is_as_wide_as_its_base_says_and_never_under_its_pillar() {
+        let across = |said| support(said).column_diameter_mm;
+        assert_eq!([Some(2.5), Some(0.9), None].map(across), [2.5, 1.3, 1.3]);
+    }
 
     #[test]
     fn only_a_way_from_the_scene_is_one() {

@@ -122,6 +122,60 @@ fn a_branch_low_on_a_tall_trunk_stands_on_it_so_the_trunk_is_braced_to_its_top()
     );
 }
 
+/// Lychee's column is one width up to where it leans, and all above that is a pillar's.
+#[test]
+fn a_column_wider_than_its_pillar_stands_as_wide() {
+    let mut scene = Scene::open(std::fs::File::open(SCENE).expect("it is there")).expect("opens");
+    let mut model = scene.models()[0].clone();
+    let mesh = (scene.mesh(&model).expect("it reads")).expect("the cube");
+    model.supports[0].column_diameter_mm = 2.4;
+    let transform = on_plate_of_80_by_60(&model, &scene, &mesh);
+    let groups = Groups::of(model.supports.iter());
+    let stood = stand(&model, transform, Raft::default(), &groups);
+
+    let nodes = stood.trees[0].nodes();
+    // Its foot is right under its neck, at 4 mm: there is no leaning part.
+    let column =
+        |node: &&core_supports::TreeNode| node.position.truncate() == nodes[0].position.truncate();
+    let top = nodes
+        .iter()
+        .filter(column)
+        .rfind(|node| node.point.is_none());
+    for node in [&nodes[0], top.expect("its neck")] {
+        assert!((node.radius_mm - 1.2).abs() < 1e-6, "its column: {node:?}");
+    }
+    let tip = nodes.iter().find(|node| node.point.is_some());
+    let pillar_mm = model.supports[0].pillar_diameter_mm;
+    assert!((tip.expect("a contact").radius_mm - pillar_mm / 2.0).abs() < 1e-6);
+    let group = groups.number(&model.supports[0]);
+    let profile = &groups.table()[usize::from(group)].profile;
+    assert!(
+        (profile.trunk_base_radius_mm(2.0, 1) - 1.2).abs() < 1e-6,
+        "its foot"
+    );
+}
+
+#[test]
+fn a_strut_that_leans_down_from_its_column_is_no_wider_than_a_pillar() {
+    let mut scene = Scene::open(std::fs::File::open(SCENE).expect("it is there")).expect("opens");
+    let mut model = scene.models()[0].clone();
+    let mesh = (scene.mesh(&model).expect("it reads")).expect("the cube");
+    model.supports.truncate(1);
+    model.supports[0].column_diameter_mm = 2.4;
+    let pillar_mm = model.supports[0].pillar_diameter_mm;
+    let End::Plate { at, column_mm } = &mut model.supports[0].lower else {
+        panic!("the first support is a trunk");
+    };
+    // The neck is at 4 mm, under the top of the column beside it.
+    at.x += 3.0;
+    *column_mm = 5.0;
+    let transform = on_plate_of_80_by_60(&model, &scene, &mesh);
+    let groups = Groups::of(model.supports.iter());
+    let stood = stand(&model, transform, Raft::default(), &groups);
+    let widths = (stood.trees[0].nodes().iter()).map(|node| 2.0 * node.radius_mm);
+    assert_eq!(widths.collect::<Vec<_>>(), [2.4, pillar_mm, pillar_mm]);
+}
+
 #[test]
 fn a_buttress_stands_where_it_stood_though_it_holds_no_tip() {
     let mut scene = Scene::open(std::fs::File::open(SCENE).expect("it is there")).expect("opens");
@@ -185,6 +239,7 @@ fn every_group_of_a_scene_is_a_profile_encrust_takes() {
         contact_depth_mm: 0.0,
         head_mm: 0.0,
         pillar_diameter_mm: 0.0,
+        column_diameter_mm: 0.0,
         foot_diameter_mm: 0.0,
         foot_thickness_mm: 0.0,
         ..supports[0]

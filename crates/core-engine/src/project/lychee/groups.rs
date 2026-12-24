@@ -20,7 +20,7 @@ struct Sizes {
     contact: u32,
     contact_depth: u32,
     head: u32,
-    pillar: u32,
+    column: u32,
     foot: u32,
     foot_thickness: u32,
 }
@@ -32,7 +32,7 @@ impl Sizes {
             contact: hundredths(support.contact_diameter_mm),
             contact_depth: hundredths(support.contact_depth_mm),
             head: hundredths(support.head_mm),
-            pillar: hundredths(support.pillar_diameter_mm),
+            column: hundredths(support.column_diameter_mm),
             foot: hundredths(support.foot_diameter_mm),
             foot_thickness: hundredths(support.foot_thickness_mm),
         }
@@ -56,7 +56,8 @@ impl Groups {
             if matches!(support.upper, End::Model { .. }) || is_buttress(support) {
                 *counts.entry(Sizes::of(support)).or_default() += 1;
             } else {
-                *braces.entry(Sizes::of(support).pillar).or_default() += 1;
+                let hundredths = (support.pillar_diameter_mm * 100.0).round() as u32;
+                *braces.entry(hundredths).or_default() += 1;
             }
         }
         let mut sizes: Vec<(Sizes, usize)> = counts.into_iter().collect();
@@ -111,7 +112,7 @@ impl Groups {
             name: name.to_owned(),
             ..SupportProfile::default()
         };
-        let pillar_mm = mm(sizes.pillar);
+        let pillar_mm = mm(sizes.column);
         let foot_mm = mm(sizes.foot).max(pillar_mm);
         profile.tip.contact_diameter_mm = mm(sizes.contact);
         profile.tip.contact_depth_mm = sizes.contact_depth as Scalar / 100.0;

@@ -216,10 +216,19 @@ impl Forest<'_> {
         let Some(run) = &self.runs[limb] else {
             return Vec::new();
         };
-        let radius_mm = self.supports[limb].pillar_diameter_mm.max(LEAST_MM) / 2.0;
+        let support = &self.supports[limb];
+        let radius_mm = support.pillar_diameter_mm.max(LEAST_MM) / 2.0;
+        let column_mm = matches!(support.lower, End::Plate { .. })
+            .then(|| run.length_to(run.trunk_top()) + SAME_JOINT_MM);
         let mut at = below;
         let mut riders = Vec::new();
-        for (position, rider) in self.joints(limb, run) {
+        for (along_mm, position, rider) in self.joints(limb, run) {
+            let on_column = column_mm.is_some_and(|column_mm| along_mm <= column_mm);
+            let radius_mm = if on_column {
+                support.column_diameter_mm.max(LEAST_MM) / 2.0
+            } else {
+                radius_mm
+            };
             let here = at.filter(|node| nodes[*node].position.distance(position) < SAME_JOINT_MM);
             let node = here.unwrap_or_else(|| {
                 nodes.push(TreeNode {
@@ -234,13 +243,13 @@ impl Forest<'_> {
             at = Some(node);
             riders.extend(rider.map(|rider| (rider, node)));
         }
-        let group = self.groups.number(&self.supports[limb]);
+        let group = self.groups.number(support);
         nodes.push(TreeNode {
             position: run.points[run.points.len() - 1],
             radius_mm,
             parent: at,
             // Told apart by it, and past every contact the model lists.
-            point: (!is_buttress(&self.supports[limb])).then_some(self.supports.len() + limb),
+            point: (!is_buttress(support)).then_some(self.supports.len() + limb),
             head: (group != trunk).then_some(group),
         });
         riders
@@ -269,9 +278,9 @@ impl Forest<'_> {
         self.groups.footing_mm(&self.supports[limb], self.raft) + OVER_FOOTING_MM
     }
 
-    /// The joints of `limb` between what it stands on and its tip, bottom up: its own bends, and
-    /// where each of its riders stands.
-    fn joints(&self, limb: usize, run: &Run) -> Vec<(Vec3, Option<usize>)> {
+    /// The joints of `limb` between what it stands on and its tip, bottom up, with how far along it
+    /// each is, mm: its own bends, and where each of its riders stands.
+    fn joints(&self, limb: usize, run: &Run) -> Vec<(Scalar, Vec3, Option<usize>)> {
         let mut joints = Vec::new();
         let least_z = self.least_z(limb, run);
         let first = run.trunk_top();
@@ -293,9 +302,7 @@ impl Forest<'_> {
             joints.push((along_mm, joint, Some(rider)));
         }
         joints.sort_by(|a, b| a.0.total_cmp(&b.0));
-        (joints.into_iter())
-            .map(|(_, position, rider)| (position, rider))
-            .collect()
+        joints
     }
 }
 
