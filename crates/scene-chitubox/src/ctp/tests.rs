@@ -36,6 +36,15 @@ fn both_formats_hold_the_same() {
 }
 
 #[test]
+fn a_model_is_called_by_its_file_alone() {
+    // Its name is `cube.stl`, whose first half is another's folder here.
+    for (path, name) in [(*b"a/cu", "cu.stl"), (*b"C:\\u", "u.stl")] {
+        let models = read_bytes(&patched(listed(184), path)).expect("only the name is another");
+        assert_eq!(models[0].name, name);
+    }
+}
+
+#[test]
 fn a_corner_no_face_has_is_no_part_of_the_mesh() {
     // The first corner far off, and the faces that had it given the second.
     let mesh = listed(192);

@@ -3,7 +3,7 @@ use std::io::{Read, Seek};
 use core_geometry::{Mesh, Vec3};
 
 use crate::part::is_size;
-use crate::scene::{File, float, is_near, mesh_of, vec3, word};
+use crate::scene::{File, file_name, float, is_near, mesh_of, vec3, word};
 use crate::{ChituboxError, Model, PartKind, Raft, RaftKind, Supports};
 
 pub(crate) const MAGIC: u32 = 0xAB23_1253;
@@ -45,7 +45,7 @@ fn model<R: Read + Seek>(
     unread: &mut u64,
 ) -> Result<Model, ChituboxError> {
     let name = file.section("the name of a model", long(entry, 184), long(entry, 176))?;
-    let name = String::from_utf8_lossy(&name).into_owned();
+    let name = file_name(&name);
     // Between the two, at 16, is how high the middle of the model is over its lowest point.
     let position = vec3(entry, 8).truncate();
     let lift_mm = float(entry, 20);

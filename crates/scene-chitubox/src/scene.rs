@@ -90,10 +90,9 @@ struct Entry {
 impl Entry {
     fn of(bytes: &[u8; ENTRY_BYTES]) -> Self {
         let path = bytes.split(|byte| *byte == 0).next().unwrap_or_default();
-        let path = String::from_utf8_lossy(&path[..path.len().min(NAME_BYTES)]);
         let placed = vec3(bytes, NAME_BYTES);
         Self {
-            name: path.rsplit(['/', '\\']).next().unwrap_or(&path).to_owned(),
+            name: file_name(&path[..path.len().min(NAME_BYTES)]),
             position: placed.truncate(),
             lift_mm: placed.z,
             supports_at: word(bytes, NAME_BYTES + 12),
@@ -164,6 +163,12 @@ impl<R: Read + Seek> File<R> {
         }
         Ok(supports)
     }
+}
+
+/// The file alone of a `path` a model is called by, as some releases wrote it whole.
+pub(crate) fn file_name(path: &[u8]) -> String {
+    let path = String::from_utf8_lossy(path);
+    path.rsplit(['/', '\\']).next().unwrap_or(&path).to_owned()
 }
 
 /// The faces in `bytes`, or `None` where they are no mesh.
