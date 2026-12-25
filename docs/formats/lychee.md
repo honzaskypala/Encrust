@@ -163,7 +163,7 @@ mesh out. Such a scene is refused, not read.
 | a model that is a hole | taken out of the outside of the models it stands in, on its plate; one all within it is left out, and a scene with one that cannot be cut is refused |
 | cavity | kept as stored; hollowed again to a wall of `outer` where a `.lyt` keeps none |
 | voxels changed by hand | nothing: a `.lyt` is hollowed without them |
-| infill | a scaffold of as large cells, though never under 2 mm, its struts square and of the same section; its cells do not fall where Lychee's did |
+| infill | a scaffold of as large cells, though never under 2 mm or over 40 mm, its struts square and of the same section; its cells do not fall where Lychee's did |
 | holes | drilled again, round or square, without plugs; stretched with a model of uneven scale, to the same area |
 | hollow blockers | a ball, or a bundle of rods within the box or the cylinder: over four fifths of one much thicker than the wall, two thirds of one as thick as two walls |
 | `foundation` | bars for `grid`, strips between the feet for `triangle`, else a slab with a lip, round the shape or a rectangle, `size` thick |

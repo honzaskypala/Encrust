@@ -3,6 +3,7 @@ use std::collections::hash_map::Entry;
 use std::f32::consts::FRAC_PI_4;
 use std::io::{Cursor, Read, Seek};
 use std::iter;
+use std::ops::RangeInclusive;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -65,8 +66,9 @@ pub(super) fn bodies<'a, R: Read + Seek>(
 /// How far the size of a file may be off what the scene says and be the same model, mm as printed.
 const SAME_SIZE_MM: f32 = 0.05;
 
-/// The least cell of an infill, mm: the struts in a cavity grow by the cube of what it goes under.
-const LEAST_CELL_MM: f32 = 2.0;
+/// The cells an infill may have, mm, as `core_edit::ranges` takes them by hand: the struts in a
+/// cavity grow by the cube of what one goes under, and with one far over it cutting never ends.
+const CELL_MM: RangeInclusive<f32> = 2.0..=40.0;
 
 /// How near its model a contact is to be held by it, mm as printed.
 const HELD_MM: f32 = 0.2;
@@ -287,10 +289,11 @@ fn wound_inwards(cavity: &Mesh) -> Mesh {
 /// so ours are as strong at the side of a square of their section.
 pub(super) fn infill(hollowing: &Hollowing) -> Option<InfillSettings> {
     let Lattice { strut_mm, cell_mm } = hollowing.lattice()?;
+    let cell_mm = cell_mm.min(*CELL_MM.end());
     let across = strut_mm * FRAC_PI_4.sqrt() / cell_mm;
     (across > 0.0 && across < 1.0).then(|| InfillSettings {
         pattern: InfillPattern::Scaffold,
-        cell_mm: cell_mm.max(LEAST_CELL_MM),
+        cell_mm: cell_mm.max(*CELL_MM.start()),
         density: 3.0 * across.powi(2) - 2.0 * across.powi(3),
     })
 }

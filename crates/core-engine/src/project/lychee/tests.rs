@@ -582,6 +582,25 @@ fn a_lattice_is_the_scaffold_of_struts_of_the_same_section() {
 }
 
 #[test]
+fn a_cell_no_infill_may_have_is_taken_to_the_nearest_it_may() {
+    let filled = |interval: f32| {
+        let said = format!(
+            r#"{{"enabled": true, "outer": 1.0, "infillEnabled": true,
+                "infillStrut": {{"mm": 0.5, "interval": {interval}}}}}"#
+        );
+        let hollowing = serde_json::from_str(&said).expect("it reads");
+        infill(&hollowing).expect("it is filled")
+    };
+    let [least, within, most] = [1.0, 8.0, 1e6].map(filled);
+    assert_eq!(
+        [least.cell_mm, within.cell_mm, most.cell_mm],
+        [2.0, 8.0, 40.0]
+    );
+    let off_mm = (most.wall_mm() - within.wall_mm()).abs();
+    assert!(off_mm < 1e-2, "struts as thick, not {off_mm} mm off");
+}
+
+#[test]
 fn props_inside_the_cavity_do_not_speak_against_the_file() {
     let file = std::fs::File::open(SCENE.replace("cube.lys", "named.lyt")).expect("the fixture");
     let cube = std::fs::read(SCENE.replace("cube.lys", "open-cube.obj")).expect("its model");
