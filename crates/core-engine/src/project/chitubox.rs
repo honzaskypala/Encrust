@@ -11,7 +11,7 @@ use std::io::{Read, Seek};
 use std::sync::Arc;
 
 use core_geometry::{
-    DEFAULT_WELD_TOLERANCE, Mesh, Region, Transform, diagnose, placed_aabb, settle, weld,
+    DEFAULT_WELD_TOLERANCE, Mesh, Region, Scalar, Transform, diagnose, placed_aabb, settle, weld,
 };
 use printer_profiles::ranges::support::RAFT_THICKNESS;
 use printer_profiles::{Raft, RaftStyle};
@@ -54,6 +54,8 @@ struct Body {
     source: Arc<Mesh>,
     summary: Summary,
     transform: Transform,
+    /// How high the model stands, without which one turned later would be set on the plate, mm.
+    lift_mm: Option<Scalar>,
     raft: Raft,
     standing: Standing,
 }
@@ -79,6 +81,7 @@ impl Body {
             source: Arc::new(welded.mesh),
             summary,
             transform: Transform::from_translation(model.position.extend(-plate_z)),
+            lift_mm: (model.lift_mm > 0.0).then_some(model.lift_mm),
             raft,
         }
     }
@@ -115,7 +118,7 @@ impl Body {
             plugs_laid: None,
             relief_painted: Region::default(),
             shown_painted: Region::default(),
-            lift_mm: None,
+            lift_mm: self.lift_mm,
         };
         let meshes = ModelMeshes {
             source: self.source,

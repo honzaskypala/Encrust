@@ -149,7 +149,7 @@ Not seen: a file of another release or of Chitubox Pro.
 
 | Chitubox | Encrust |
 |---|---|
-| a place from the middle of the plate | the same place from the middle of the plate printed on |
+| a place from the middle of the plate | the same place from the middle of the plate printed on; its height is kept as its lift |
 | bodies that come down to a foot, a raft or the model | a support tree; a trunk is as far as it runs plumb and of one width |
 | a branch over 5 mm under the top of its trunk | a tree of its own that stands on the trunk |
 | a pillar that holds no contact but is tied to one that does | a tree with no tip |
