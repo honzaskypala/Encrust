@@ -151,7 +151,7 @@ pub enum ProjectError {
     // The caller names the file it was asked for, so a second name here only says it twice.
     #[error(transparent)]
     Write(std::io::Error),
-    #[error("this is not an Encrust project: {0}")]
+    #[error("this is neither an Encrust project nor a Chitubox one: {0}")]
     NotAProject(String),
     #[error(
         "this project is of format {found}, older than any this build reads: open the models it was built from and build the plate again"
