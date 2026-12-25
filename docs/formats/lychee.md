@@ -148,7 +148,7 @@ mesh out. Such a scene is refused, not read.
 
 | Of the scene | In the project |
 |---|---|
-| models, placement, plates | the same, as far from the middle of the plate printed on |
+| models, placement, plates | the same, as far from the middle of the plate printed on; the height of a model is kept as its lift |
 | trunks, branches, props | support trees that stand where they stood; every tip sinks as the scene says |
 | a support whose parent is missing or was a brace | its contact, where Encrust grows a support again |
 | buttresses | trees with no tip, as Encrust's own are |

@@ -111,6 +111,9 @@ fn object(
         "read from a Lychee scene"
     );
 
+    // Without a lift of its own a model turned or sized later would be stood on the plate.
+    let lift_mm = (placed_aabb(&body.source, transform).map(|bounds| bounds.mins.z))
+        .filter(|lift_mm| *lift_mm > 0.0);
     let state = ObjectState {
         id: ObjectId::UNSET,
         name: model.name.clone(),
@@ -147,7 +150,7 @@ fn object(
         plugs_laid: None,
         relief_painted: Region::default(),
         shown_painted: Region::default(),
-        lift_mm: None,
+        lift_mm,
     };
     let meshes = ModelMeshes {
         source: Arc::clone(&body.source),

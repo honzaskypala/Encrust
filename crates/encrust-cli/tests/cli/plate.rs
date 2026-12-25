@@ -279,6 +279,29 @@ fn a_lychee_scene_opens_as_a_project() {
 }
 
 #[test]
+fn a_model_of_a_lychee_scene_turned_or_sized_stands_as_high_as_it_stood() {
+    let scene =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../scene-lychee/tests/fixtures/cube.lys");
+    let layers = |shaped: &[&str]| {
+        let asked = [
+            scene.to_str().unwrap(),
+            "--plate",
+            "2",
+            "--standard-machine",
+        ];
+        let output = estimate(&[&asked, shaped, &["--json"]].concat());
+        assert!(output.status.success(), "{}", stderr(&output));
+        json(&output)["print"]["layers"]
+            .as_u64()
+            .expect("it was cut")
+    };
+    // 10 mm of cube, its underside at 6 mm, in layers of 0.05 mm.
+    assert_eq!(layers(&[]), 320);
+    assert_eq!(layers(&["--rotate", "0,0,30"]), 320);
+    assert_eq!(layers(&["--scale", "2"]), 520);
+}
+
+#[test]
 fn a_lychee_scene_takes_its_resin_from_the_printer_named_alone() {
     let dir = output_file("lychee-resin-on-profiles");
     let _ = std::fs::remove_dir_all(&dir);
