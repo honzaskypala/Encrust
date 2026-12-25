@@ -131,6 +131,8 @@ fn damaged_supports_are_refused() {
         patched(PARTS + 8, f32::NAN.to_le_bytes()),
         patched(PARTS + 32, (-1.0_f32).to_le_bytes()),
         patched(PARTS + 48, f32::NAN.to_le_bytes()),
+        // A record that is no part would otherwise end them without a word.
+        patched(PARTS + 72, [0; 4]),
     ] {
         let read = read_bytes(&bytes);
         assert!(matches!(read, Err(ChituboxError::BadSupports { model }) if model == "cube.stl"));

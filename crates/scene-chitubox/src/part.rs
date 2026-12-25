@@ -71,12 +71,12 @@ pub struct Supports {
 }
 
 impl Supports {
-    /// Reads the records in `bytes` up to the first that is not a part; `None` where one is damaged.
+    /// Reads the records in `bytes`; `None` where one is damaged or is no part.
     pub(crate) fn read(bytes: &[u8]) -> Option<Self> {
         let mut read = Self::default();
         for record in bytes.as_chunks::<PART_BYTES>().0 {
             if word(record, 0) != PART_TAG {
-                break;
+                return None;
             }
             let is_square = word(record, 44) == SQUARE_BYTES;
             read.push(word(record, 4), record, is_square, float(record, 48))?;
