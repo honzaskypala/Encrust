@@ -8,8 +8,8 @@ use anyhow::{Context, Result, bail};
 use core_document::{Document, apply};
 use core_edit::{Edit, Room};
 use core_engine::project::{
-    Manifest, ModelMeshes, ObjectState, Project, english_title, follow_profiles, insert,
-    link_groups, load,
+    Manifest, ModelMeshes, ObjectState, Project, english_title, files_beside, follow_profiles,
+    insert, link_groups, load,
 };
 use core_geometry::placed_aabb;
 use std::time::Duration;
@@ -28,7 +28,7 @@ use crate::profiles::{Chosen, OnPrinter, catalogue, tuned_on};
 use crate::report::FitCheck;
 use crate::sliced_file::now_unix_s;
 use crate::stage::{Part, Seed, Staged, bounds, print_off_the_plate};
-use crate::steps::{Key, plate_key};
+use crate::steps::{Key, Steps, plate_key};
 
 mod by_machine;
 
@@ -44,13 +44,21 @@ pub(crate) fn opened(path: &Path, job: &JobArgs, watch: &Watch) -> Result<(Proje
         return Ok((document.into_project(), Some((Arc::clone(steps), key))));
     }
     let (project, stood_on) = open_on_plate(path, job)?;
-    let seed = (steps.file_key(path).ok()).map(|file| {
+    let seed = (read_key(steps, path).ok()).map(|file| {
         let key = Key::of(&[b"project"]).with(file);
         // The same file stands elsewhere on another printer's plate.
         let key = stood_on.map_or(key, |[x, y]| key.then(format!("{x}x{y}").as_bytes()));
         (Arc::clone(steps), key)
     });
     Ok((project, seed))
+}
+
+/// The key of the file at `path`, and of the files beside it a scene there has its models from.
+fn read_key(steps: &Steps, path: &Path) -> std::io::Result<Key> {
+    let beside = files_beside(path).unwrap_or_default();
+    (beside.iter()).try_fold(steps.file_key(path)?, |key, file| {
+        Ok(key.with(steps.file_key(file)?))
+    })
 }
 
 /// [`open`]s a project to stage, standing one laid out about the middle of its plate on the

@@ -1,8 +1,12 @@
 use super::*;
 
 fn asked(args: &[&str]) -> Answer {
+    asked_of(&Arc::default(), args)
+}
+
+fn asked_of(steps: &Arc<Steps>, args: &[&str]) -> Answer {
     let args: Vec<String> = args.iter().map(|word| (*word).to_owned()).collect();
-    answered(7, &args, &Stop::default(), Arc::new(Steps::default()))
+    answered(7, &args, &Stop::default(), Arc::clone(steps))
 }
 
 #[test]
@@ -29,6 +33,34 @@ fn serve_refuses_to_run_itself() {
     let answer = asked(&["serve"]);
     assert_eq!(answer.exit_code, 1);
     assert!(answer.report["error"].is_object(), "{}", answer.report);
+}
+
+#[test]
+fn a_scene_is_read_again_once_the_model_it_names_has_changed() {
+    let fixtures = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../scene-lychee/tests/fixtures"
+    );
+    let folder = std::env::temp_dir().join(format!("encrust-serve-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("the temp dir is writable");
+    let (scene, model) = (folder.join("named.lyt"), folder.join("open-cube.obj"));
+    std::fs::copy(format!("{fixtures}/named.lyt"), &scene).expect("a fixture to copy");
+    let cube = std::fs::read_to_string(format!("{fixtures}/open-cube.obj")).expect("a fixture");
+    let steps = Arc::default();
+    let resin_of = |cube: &str| {
+        std::fs::write(&model, cube).expect("the temp dir is writable");
+        let scene = scene.to_str().expect("a temp path is UTF-8");
+        let moved = ["--standard-machine", "--move", "1,0,0"];
+        let answer = asked_of(&steps, &[&["estimate", scene], &moved[..]].concat());
+        let resin = answer.report["print"]["resin_mm3"].as_f64();
+        resin.unwrap_or_else(|| panic!("no resin in {}", answer.report))
+    };
+    let whole = resin_of(&cube);
+    // The same cube with a pit 6 mm deep for its open top.
+    let pitted = resin_of(&format!(
+        "{cube}v 100 200 -6\nf 5 6 9\nf 6 8 9\nf 8 7 9\nf 7 5 9\n"
+    ));
+    assert!(pitted < whole - 10.0, "{pitted} mm³ after {whole} mm³");
 }
 
 #[test]
