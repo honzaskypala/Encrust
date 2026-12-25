@@ -11,6 +11,8 @@ use super::groups::{Groups, Sizes, hundredths};
 
 /// How much further out than it was asked to go in the surface over a contact may be, mm.
 const SURFACE_WITHIN_MM: Scalar = 0.5;
+/// How deep a contact may be drawn that says less, mm: the deepest a profile takes.
+const DEEPEST_MM: Scalar = 1.0;
 
 /// How far under the top of a trunk a branch may join and be of one tree with it, mm. A trunk is
 /// braced up to its lowest branch, so one lower stands on it as a support of its own (ADR 0431).
@@ -221,9 +223,16 @@ impl Builder<'_> {
             (second, first)
         };
         let reach_mm = (strut.part.depth_mm + SURFACE_WITHIN_MM).min(inside.distance(out));
-        let from = inside + (out - inside).normalize_or_zero() * reach_mm;
+        let outward = (out - inside).normalize_or_zero();
+        let from = inside + outward * reach_mm;
         let ray = Ray::new(from, inside - from);
-        (self.bvh.raycast_within(&ray, reach_mm)).map_or(inside, |hit| ray.at(hit.t))
+        if let Some(hit) = self.bvh.raycast_within(&ray, reach_mm) {
+            return ray.at(hit.t);
+        }
+        // Drawn deeper than that, it is under the first surface on its way out.
+        let ray = Ray::new(inside, outward);
+        let deepest_mm = DEEPEST_MM.min(inside.distance(out));
+        (self.bvh.raycast_within(&ray, deepest_mm)).map_or(inside, |hit| ray.at(hit.t))
     }
 
     /// The joints right over each joint that `tips` come down by.

@@ -204,6 +204,20 @@ fn a_tip_that_says_no_depth_is_as_deep_as_it_is_drawn() {
 }
 
 #[test]
+fn a_tip_drawn_deep_that_says_no_depth_touches_the_surface() {
+    // Chitubox draws some 0.6 mm in and says zero.
+    let at = |z| Vec3::new(0.0, 0.0, z);
+    let mut parts = vec![part(PartKind::Tip, at(-4.4), at(-7.0), [0.15, 0.4])];
+    parts.extend(pillar(at(-7.0)));
+
+    let body = body(cube(), 5.0, parts, None);
+
+    let contact = body.standing.contacts().next().expect("it stands");
+    assert_eq!(contact.sizes.contact_depth, 60);
+    assert!((contact.at.z + 5.0).abs() < 1e-3, "{}", contact.at);
+}
+
+#[test]
 fn a_seam_with_corners_on_one_side_alone_is_closed() {
     // Chitubox meshes a cavity and its infill so: a corner on an edge the next face has whole.
     let mut mesh = cube();
