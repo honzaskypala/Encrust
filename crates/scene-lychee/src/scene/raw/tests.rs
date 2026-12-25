@@ -2,6 +2,10 @@ use super::*;
 
 /// A support on the plate whose body is "across" at the foot, or says nothing of that.
 fn support(across: Option<Scalar>) -> Support {
+    raw_support(across).read(&HashMap::new())
+}
+
+fn raw_support(across: Option<Scalar>) -> RawSupport {
     let xyz = serde_json::json!({"x": 0.0, "y": 0.0, "z": 0.0});
     let head = serde_json::json!({"pointDiameter": 0.4, "diameter": 1.3, "length": 3.0});
     let mut base = serde_json::json!({"diameter": 9.0, "length": 0.5, "joinLength": 4.0});
@@ -11,14 +15,51 @@ fn support(across: Option<Scalar>) -> Support {
     let support = serde_json::json!({
         "isBaseTip": false, "tip": xyz, "base": xyz, "settings": {"tip": head, "base": base},
     });
-    let support: RawSupport = serde_json::from_value(support).expect("a whole support");
-    support.read(&HashMap::new())
+    serde_json::from_value(support).expect("a whole support")
 }
 
 #[test]
 fn a_column_is_as_wide_as_its_base_says_and_never_under_its_pillar() {
     let across = |said| support(said).column_diameter_mm;
     assert_eq!([Some(2.5), Some(0.9), None].map(across), [2.5, 1.3, 1.3]);
+}
+
+#[test]
+fn a_support_whose_end_is_no_place_ends_nowhere() {
+    let mut support = raw_support(None);
+    support.base.y = Scalar::NAN;
+    let read = support.read(&HashMap::new());
+    assert!(matches!(
+        (read.upper, read.lower),
+        (End::Model { .. }, End::Lost)
+    ));
+    support.tip.z = Scalar::NEG_INFINITY;
+    assert!(matches!(support.read(&HashMap::new()).upper, End::Lost));
+}
+
+#[test]
+fn a_hole_that_is_nowhere_or_goes_no_way_is_left_out() {
+    let hole = || -> RawHole {
+        let xyz = serde_json::json!({"x": 0.0, "y": 0.0, "z": 1.0});
+        let hole = serde_json::json!({
+            "tip": xyz, "tipNormal": xyz, "tipRotation": xyz,
+            "settings": {"diameter": 2.0, "depth": 3.0},
+        });
+        serde_json::from_value(hole).expect("a whole hole")
+    };
+    assert!(hole().read().is_some());
+    let [mut nowhere, mut no_way, mut unturned] = [hole(), hole(), hole()];
+    nowhere.tip.x = Scalar::NAN;
+    no_way.tip_normal.x = Scalar::NAN;
+    unturned.tip_rotation = Some(Xyz {
+        x: Scalar::NAN,
+        ..unturned.tip
+    });
+    assert!(
+        [nowhere, no_way, unturned]
+            .iter()
+            .all(|hole| hole.read().is_none())
+    );
 }
 
 /// An object of Lychee's "kind" with "properties", as a scene keeps it.

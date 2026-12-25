@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use core_geometry::{Mat4, Scalar, Vec3};
 use serde::Deserialize;
 
+use super::number::{Number, is_within_reach};
 use super::{
     Blocker, BlockerShape, Contents, End, Hole, Hollowing, Model, Plate, Raft, Support, in_order,
 };
@@ -44,15 +45,26 @@ impl<T> Default for Collection<T> {
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
-struct Xyz {
-    x: Scalar,
-    y: Scalar,
-    z: Scalar,
+struct Xyz<N = Number> {
+    x: N,
+    y: N,
+    z: N,
+}
+
+/// Where a hole or an end of a support is, which Lychee itself leaves some without.
+type Place = Xyz<Scalar>;
+
+impl Place {
+    /// The point it is, where it is one.
+    fn known(self) -> Option<Vec3> {
+        let at = [self.x, self.y, self.z];
+        (at.into_iter().all(is_within_reach)).then(|| Vec3::from(at))
+    }
 }
 
 impl From<Xyz> for Vec3 {
     fn from(at: Xyz) -> Self {
-        Self::new(at.x, at.y, at.z)
+        Self::new(at.x.into(), at.y.into(), at.z.into())
     }
 }
 
@@ -94,11 +106,11 @@ struct Properties {
     file: Option<String>,
     /// How long that file was, in millions of bytes.
     size: Option<f64>,
-    diameter: Option<Scalar>,
-    diameter_bottom: Option<Scalar>,
-    diameter_top: Option<Scalar>,
-    height: Option<Scalar>,
-    tube: Option<Scalar>,
+    diameter: Option<Number>,
+    diameter_bottom: Option<Number>,
+    diameter_top: Option<Number>,
+    height: Option<Number>,
+    tube: Option<Number>,
     width_segments: Option<Scalar>,
     height_segments: Option<Scalar>,
     radial_segments: Option<Scalar>,
@@ -164,10 +176,10 @@ struct RawSupport {
     parent_base_id: Option<String>,
     is_base_tip: bool,
     mini: Option<bool>,
-    tip: Xyz,
-    base: Xyz,
-    tip_normal: Option<Xyz>,
-    base_normal: Option<Xyz>,
+    tip: Place,
+    base: Place,
+    tip_normal: Option<Place>,
+    base_normal: Option<Place>,
     settings: Settings,
 }
 
@@ -182,31 +194,31 @@ struct Settings {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Head {
-    point_diameter: Scalar,
-    diameter: Scalar,
-    length: Scalar,
+    point_diameter: Number,
+    diameter: Number,
+    length: Number,
     #[serde(default)]
-    penetration: Scalar,
+    penetration: Number,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Foot {
-    diameter: Scalar,
-    length: Scalar,
+    diameter: Number,
+    length: Number,
     #[serde(default)]
-    join_length: Scalar,
+    join_length: Number,
     #[serde(default)]
-    join_diameter: Scalar,
+    join_diameter: Number,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RawHole {
     object_id: Option<String>,
-    tip: Xyz,
-    tip_normal: Xyz,
-    tip_rotation: Option<Xyz>,
+    tip: Place,
+    tip_normal: Place,
+    tip_rotation: Option<Place>,
     settings: HoleSize,
 }
 
@@ -214,8 +226,8 @@ struct RawHole {
 struct HoleSize {
     #[serde(rename = "type")]
     shape: Option<String>,
-    diameter: Scalar,
-    depth: Scalar,
+    diameter: Number,
+    depth: Number,
 }
 
 #[derive(Deserialize)]
@@ -225,7 +237,7 @@ struct RawBlocker {
     #[serde(rename = "type")]
     shape: BlockerShape,
     /// Column by column.
-    stl_matrix: [Scalar; 16],
+    stl_matrix: [Number; 16],
 }
 
 #[derive(Deserialize)]
@@ -254,7 +266,7 @@ impl Scene {
         let mut holes: HashMap<String, Vec<Hole>> = HashMap::new();
         for (_, hole) in in_order(self.holes.present.by_id) {
             if let Some(object) = &hole.object_id {
-                holes.entry(object.clone()).or_default().push(hole.read());
+                holes.entry(object.clone()).or_default().extend(hole.read());
             }
         }
 
@@ -263,7 +275,7 @@ impl Scene {
             if let Some(object) = &blocker.object_id {
                 (blockers.entry(object.clone()).or_default()).push(Blocker {
                     shape: blocker.shape,
-                    matrix: Mat4::from_cols_array(&blocker.stl_matrix),
+                    matrix: Mat4::from_cols_array(&blocker.stl_matrix.map(Scalar::from)),
                 });
             }
         }
@@ -300,30 +312,30 @@ impl Object {
                 size: self.dimension?.into(),
             },
             "cylinder" => Primitive::Cylinder {
-                bottom_mm: made.diameter_bottom?,
-                top_mm: made.diameter_top?,
-                height_mm: made.height?,
+                bottom_mm: made.diameter_bottom?.into(),
+                top_mm: made.diameter_top?.into(),
+                height_mm: made.height?.into(),
                 sides: flats(made.radial_segments)?,
             },
             "cone" => Primitive::Cylinder {
-                bottom_mm: made.diameter?,
+                bottom_mm: made.diameter?.into(),
                 top_mm: 0.0,
-                height_mm: made.height?,
+                height_mm: made.height?.into(),
                 sides: flats(made.width_segments)?,
             },
             "sphere" => Primitive::Ball {
-                across_mm: made.diameter?,
+                across_mm: made.diameter?.into(),
                 bands: flats(made.height_segments)?,
                 sides: flats(made.width_segments)?,
             },
             "torus" => Primitive::Torus {
-                ring_mm: made.diameter?,
-                tube_mm: made.tube?,
+                ring_mm: made.diameter?.into(),
+                tube_mm: made.tube?.into(),
                 steps: flats(made.tubular_segments)?,
                 sides: flats(made.radial_segments)?,
             },
             "icosahedron" => Primitive::Icosahedron {
-                across_mm: made.diameter?,
+                across_mm: made.diameter?.into(),
             },
             _ => return None,
         })
@@ -356,15 +368,20 @@ impl Object {
 }
 
 impl RawHole {
-    fn read(&self) -> Hole {
-        Hole {
-            at: self.tip.into(),
-            normal: self.tip_normal.into(),
-            rotation_deg: self.tip_rotation.map(Vec3::from),
-            diameter_mm: self.settings.diameter,
-            depth_mm: self.settings.depth,
+    /// The hole, where it is known where and which way it goes.
+    fn read(&self) -> Option<Hole> {
+        let rotation_deg = match self.tip_rotation {
+            Some(turn) => Some(turn.known()?),
+            None => None,
+        };
+        Some(Hole {
+            at: self.tip.known()?,
+            normal: self.tip_normal.known()?,
+            rotation_deg,
+            diameter_mm: self.settings.diameter.into(),
+            depth_mm: self.settings.depth.into(),
             square: self.settings.shape.as_deref() == Some("cube"),
-        }
+        })
     }
 }
 
@@ -393,8 +410,11 @@ impl RawSupport {
             base_tip,
             base,
         } = &self.settings;
-        let on = |parent: Option<&String>, at: Xyz, normal: Option<Xyz>, head_mm: Scalar| {
-            let (at, normal) = (at.into(), normal.map_or(Vec3::ZERO, Vec3::from));
+        let on = |parent: Option<&String>, at: Place, normal: Option<Place>, head_mm: Scalar| {
+            let Some(at) = at.known() else {
+                return End::Lost;
+            };
+            let normal = normal.and_then(Place::known).unwrap_or(Vec3::ZERO);
             let Some(parent) = parent else {
                 return End::Model {
                     at,
@@ -410,12 +430,10 @@ impl RawSupport {
             })
         };
         let lower = if !self.is_base_tip {
-            End::Plate {
-                at: self.base.into(),
-                column_mm: base.length + base.join_length,
-            }
+            let column_mm = Scalar::from(base.length) + Scalar::from(base.join_length);
+            (self.base.known()).map_or(End::Lost, |at| End::Plate { at, column_mm })
         } else if self.object_id_base == self.object_id_tip {
-            let head_mm = base_tip.as_ref().map_or(0.0, |head| head.length);
+            let head_mm = base_tip.as_ref().map_or(0.0, |head| head.length.into());
             let parent = self.parent_base_id.as_ref();
             on(parent, self.base, self.base_normal, head_mm)
         } else {
@@ -426,17 +444,17 @@ impl RawSupport {
                 self.parent_tip_id.as_ref(),
                 self.tip,
                 self.tip_normal,
-                tip.length,
+                tip.length.into(),
             ),
             lower,
             mini: self.mini.unwrap_or_default(),
-            contact_diameter_mm: tip.point_diameter,
-            contact_depth_mm: tip.penetration,
-            head_mm: tip.length,
-            pillar_diameter_mm: tip.diameter,
-            column_diameter_mm: base.join_diameter.max(tip.diameter),
-            foot_diameter_mm: base.diameter,
-            foot_thickness_mm: base.length,
+            contact_diameter_mm: tip.point_diameter.into(),
+            contact_depth_mm: tip.penetration.into(),
+            head_mm: tip.length.into(),
+            pillar_diameter_mm: tip.diameter.into(),
+            column_diameter_mm: Scalar::max(base.join_diameter.into(), tip.diameter.into()),
+            foot_diameter_mm: base.diameter.into(),
+            foot_thickness_mm: base.length.into(),
         }
     }
 }

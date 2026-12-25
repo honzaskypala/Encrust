@@ -1,3 +1,4 @@
+mod number;
 mod raw;
 
 use std::collections::BTreeMap;
@@ -6,6 +7,8 @@ use core_geometry::{Mat4, Scalar, Vec3};
 use serde::Deserialize;
 
 use crate::{LycheeError, Primitive};
+
+pub(crate) use number::is_within_reach;
 
 /// What every scene is encoded with; how it reads off a file is in `docs/formats/lychee.md`.
 const KEY: &[u8; 36] = b"a8ee1146-8d03-4b69-8a67-59009a3f9ee7";
@@ -57,7 +60,7 @@ pub struct Plate {
 #[serde(default, rename_all = "camelCase")]
 pub struct Hollowing {
     pub enabled: bool,
-    #[serde(rename = "outer")]
+    #[serde(rename = "outer", deserialize_with = "number::within_reach")]
     pub wall_mm: Scalar,
     #[serde(rename = "infillEnabled")]
     is_filled: bool,
@@ -75,9 +78,9 @@ impl Hollowing {
 /// Struts along the edges of cubes, which Lychee can leave in a cavity.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 pub struct Lattice {
-    #[serde(rename = "mm")]
+    #[serde(rename = "mm", deserialize_with = "number::within_reach")]
     pub strut_mm: Scalar,
-    #[serde(rename = "interval")]
+    #[serde(rename = "interval", deserialize_with = "number::within_reach")]
     pub cell_mm: Scalar,
 }
 
@@ -104,7 +107,7 @@ pub struct Blocker {
 #[serde(default)]
 pub struct Raft {
     pub enabled: bool,
-    #[serde(rename = "size")]
+    #[serde(rename = "size", deserialize_with = "number::within_reach")]
     pub thickness_mm: Scalar,
     #[serde(rename = "type")]
     pub style: String,
@@ -142,7 +145,7 @@ pub enum End {
     },
     /// The plate, at a point of the support frame; the column stands `column_mm` straight up.
     Plate { at: Vec3, column_mm: Scalar },
-    /// A support that is not in the scene, or is another model's.
+    /// No place, or on a support that is not in the scene or is another model's.
     Lost,
 }
 

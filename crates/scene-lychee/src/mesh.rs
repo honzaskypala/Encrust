@@ -1,6 +1,7 @@
 use core_geometry::{Mesh, Vec3};
 
 use crate::LycheeError;
+use crate::scene::is_within_reach;
 
 /// Five `u32`: version, a constant 12, index count, coordinate count, zero.
 const HEADER_BYTES: usize = 20;
@@ -32,7 +33,10 @@ fn parse(bytes: &[u8]) -> Option<Mesh> {
         .collect::<Option<Vec<_>>>()?;
     let vertices = (vertices.as_chunks::<3>().0.iter())
         .map(|vertex| Vec3::from_array(vertex.map(f32::from_le_bytes)))
-        .map(|vertex| vertex.is_finite().then_some(vertex))
+        .map(|vertex| {
+            let is_a_place = vertex.to_array().into_iter().all(is_within_reach);
+            is_a_place.then_some(vertex)
+        })
         .collect::<Option<Vec<_>>>()?;
     Some(Mesh::new(vertices, faces))
 }
@@ -75,5 +79,9 @@ mod tests {
     #[test]
     fn a_vertex_that_is_no_number_is_refused() {
         assert!(is_refused(&triangle([0, 1, 2], f32::NAN)));
+        assert!(
+            is_refused(&triangle([0, 1, 2], 5e7)),
+            "no printer is so large"
+        );
     }
 }

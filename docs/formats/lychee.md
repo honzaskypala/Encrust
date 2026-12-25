@@ -99,7 +99,9 @@ in the support frame with `z = 0` on the plate. Each support is a polyline:
 
 A support with `mini` set runs straight from `base` to `tip` whatever its normals say.
 
-`parentBaseId` and `parentTipId` name the support an end stands on, the end lying on its axis.
+`parentBaseId` and `parentTipId` name the support an end stands on, the end lying on its axis. Lychee
+leaves the `base` of a few without numbers (`NaN`): their tips are grown again. A hole without such
+a number is left out; one missing anywhere else, or past 10 km, refuses the scene.
 
 | Ends | What it is |
 |---|---|
