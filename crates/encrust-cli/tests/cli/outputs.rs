@@ -1,7 +1,7 @@
 //! What stands where a run writes: the last good file, the model itself, a stack before.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::support::*;
 
@@ -108,6 +108,22 @@ fn an_export_never_takes_the_place_of_a_model_it_reads() {
         assert!(stderr(&output).contains("read from"), "{}", stderr(&output));
         assert_eq!(fs::read(&model).expect("the model stands"), before);
     }
+}
+
+#[test]
+fn a_recipe_never_takes_the_place_of_a_model_a_scene_only_names() {
+    let folder = output_dir("outputs-scene");
+    fs::create_dir_all(&folder).expect("a writable temp");
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../scene-lychee/tests/fixtures");
+    for name in ["named.lyt", "open-cube.obj"] {
+        fs::copy(fixtures.join(name), folder.join(name)).expect("a fixture to copy");
+    }
+    let (scene, model) = (folder.join("named.lyt"), folder.join("open-cube.obj"));
+    let before = fs::read(&model).expect("the model was copied");
+    let output = estimate(&[text(&scene), "--recipe-out", text(&model)]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert!(stderr(&output).contains("read from"), "{}", stderr(&output));
+    assert_eq!(fs::read(&model).expect("the model stands"), before);
 }
 
 #[test]

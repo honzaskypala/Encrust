@@ -68,8 +68,14 @@ const LEAST_CELL_MM: f32 = 2.0;
 /// How near its model a contact is to be held by it, mm.
 const HELD_MM: f32 = 0.5;
 
-/// The model's own file: where the scene says it lay, or else beside the scene. One that is
-/// another model is passed over for the next.
+/// Where the file of `model` is looked for in turn: where the scene says it lay, then beside it.
+pub(super) fn places(model: &Model) -> impl Iterator<Item = &str> {
+    let name = model.file.as_deref();
+    let said = model.relative.as_deref().filter(|_| name.is_some());
+    said.into_iter().chain(name.filter(|_| said != name))
+}
+
+/// The model's own file, the first of its [`places`] to hold it: another model is passed over.
 pub(super) fn from_file(model: &Model, beside: Beside<'_>) -> Result<Mesh, ProjectError> {
     let name = (model.file.as_deref()).ok_or_else(|| ProjectError::ModelNotKept {
         model: model.name.clone(),
@@ -79,7 +85,7 @@ pub(super) fn from_file(model: &Model, beside: Beside<'_>) -> Result<Mesh, Proje
         model: model.name.clone(),
         file: file.to_owned(),
     };
-    for place in iter::once(file).chain((file != name).then_some(name)) {
+    for place in places(model) {
         let Some(bytes) = beside(place) else {
             continue;
         };

@@ -19,7 +19,7 @@ use rayon::prelude::*;
 use scene_lychee::{Model, Plate, Scene};
 
 use self::blockers::blockers;
-use self::bodies::{Body, bodies, infill, key, shells};
+use self::bodies::{Body, bodies, infill, key, places, shells};
 use self::cuts::cut;
 use self::drains::drains;
 use self::groups::Groups;
@@ -57,6 +57,15 @@ pub(super) fn read<R: Read + Seek>(source: R, beside: Beside<'_>) -> Result<Proj
         preview: scene.preview(),
         from_middle: true,
     })
+}
+
+/// The names the scene in `source` has the files of its models looked for under.
+pub(super) fn files<R: Read + Seek>(source: R) -> Result<Vec<String>, ProjectError> {
+    let scene = Scene::open(source)?;
+    Ok((scene.models().iter())
+        .filter(|model| !scene.keeps(model))
+        .flat_map(|model| places(model).map(str::to_owned))
+        .collect())
 }
 
 /// `models` as they stand on `plates`, each made of its one of `whole`; one that is a hole is

@@ -516,6 +516,17 @@ fn a_model_is_looked_for_where_the_scene_says_and_then_beside_it() {
 }
 
 #[test]
+fn the_files_beside_a_scene_are_those_of_the_models_it_has_no_mesh_of() {
+    use super::super::files_beside;
+    let named = SCENE.replace("cube.lys", "named.lyt");
+    let model = std::path::PathBuf::from(SCENE.replace("cube.lys", "open-cube.obj"));
+    let beside = files_beside(std::path::Path::new(&named)).expect("the fixture opens");
+    assert!(!beside.is_empty() && beside.iter().all(|file| *file == model));
+    let whole = files_beside(std::path::Path::new(SCENE)).expect("the fixture opens");
+    assert_eq!(whole, Vec::<std::path::PathBuf>::new());
+}
+
+#[test]
 fn boxes_under_one_name_keep_their_own_sizes() {
     let file = std::fs::File::open(SCENE.replace("cube.lys", "named.lyt")).expect("the fixture");
     let mut scene = Scene::open(file).expect("opens");

@@ -62,7 +62,7 @@ pub fn read_beside(directory: &Path, name: &str) -> Option<Vec<u8>> {
 /// Where a file named by its way from `directory` lies, which may lead out of it by `..`.
 ///
 /// A name with a root, a drive or a share is none, nor is a device or a pipe, which may never end.
-fn relative_file(directory: &Path, name: &str) -> Option<PathBuf> {
+pub fn relative_file(directory: &Path, name: &str) -> Option<PathBuf> {
     let name = Path::new(name);
     let relative =
         (name.components()).all(|part| !matches!(part, Component::RootDir | Component::Prefix(_)));

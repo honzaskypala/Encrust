@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use anyhow::{Result, bail};
-use core_engine::project::{Manifest, Project};
+use core_engine::project::{Manifest, Project, files_beside};
 
 use crate::args::JobArgs;
 use crate::batch::{ModelReport, PlateReport};
@@ -90,7 +90,10 @@ impl PlateArgs {
         };
         let mut read = self.inputs.clone();
         for file in &self.inputs {
-            if stage::describes_a_plate(file) && !stage::describes_a_project(file) {
+            if stage::describes_a_project(file) {
+                // One that does not open is refused as it is staged.
+                read.extend(files_beside(file).unwrap_or_default());
+            } else if stage::describes_a_plate(file) {
                 read.extend(plate_file::model_paths(file)?);
             }
         }

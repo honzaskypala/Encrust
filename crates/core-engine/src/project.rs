@@ -34,7 +34,7 @@ pub use precision::PartsPrecision;
 pub use restore::{hollow_of, supports_of, supports_without_drilled};
 
 use std::io::{Read, Seek, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use core_geometry::{Mesh, MeshDiagnostics, Orientation, Region, Scalar, Transform, Vec3};
@@ -701,6 +701,19 @@ pub fn load(path: &Path) -> Result<Project, ProjectError> {
     read_with(std::io::BufReader::new(file), &|name| {
         core_mesh_io::read_relative(directory, name)
     })
+}
+
+/// The files on disk [`load`] may read beside the one at `path`: a scene can only name its models.
+pub fn files_beside(path: &Path) -> Result<Vec<PathBuf>, ProjectError> {
+    let mut file = std::fs::File::open(path)?;
+    if !holds_a_scene(&mut file)? {
+        return Ok(Vec::new());
+    }
+    let directory = path.parent().unwrap_or(Path::new("."));
+    let named = lychee::files(std::io::BufReader::new(file))?;
+    Ok((named.iter())
+        .filter_map(|name| core_mesh_io::relative_file(directory, name))
+        .collect())
 }
 
 /// The text of `project.json` out of the archive.

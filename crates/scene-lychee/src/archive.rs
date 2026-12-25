@@ -96,6 +96,11 @@ impl<R: Read + Seek> Scene<R> {
         &self.contents.plates
     }
 
+    /// Whether the scene has a mesh of `model`, or makes it one, and does not only name its file.
+    pub fn keeps(&self, model: &Model) -> bool {
+        model.primitive.is_some() || self.entries.contains_key(&format!("{}.bin", model.mesh))
+    }
+
     /// The mesh of `model`, centred on its bounding box and neither scaled nor turned; `None` where
     /// the scene only names its file.
     pub fn mesh(&mut self, model: &Model) -> Result<Option<Mesh>, LycheeError> {

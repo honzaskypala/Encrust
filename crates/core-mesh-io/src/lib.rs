@@ -14,6 +14,7 @@ pub use export::{ExportPart, MeshFormat, mesh_bytes, write_mesh};
 pub use loaded::{Loaded, Texture};
 pub use loader::{
     MeshLoader, ModelFile, ReadSeek, loader_for_extension, read_beside, read_relative,
+    relative_file,
 };
 pub use obj::ObjLoader;
 pub use picture::{MAX_PICTURE_PX, Picture, decode_picture};

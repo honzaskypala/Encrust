@@ -74,8 +74,8 @@ there as it was. So is
 every other file a run writes, a model, a picture, a recipe or a profile put out by `-o`; a hard link of the old
 file keeps what it held. A PNG directory is replaced the same way, and only its `layer_NNNN.png` files
 are; anything else in it stays. `export` and `--recipe-out` refuse a file the plate is read
-from, and `--project-out` any name but an `.encrust`. The report still names every defect
-`--strict` found. A stack that would cure nothing, its model wholly off the plate, is refused
+from, the model a `.lyt` only names among them, and `--project-out` any name but an `.encrust`.
+The report still names every defect `--strict` found. A stack that would cure nothing, its model wholly off the plate, is refused
 with code 1 rather than written, as is one of more than 100 000 layers.
 
 A number typed after a flag may be negative — `--rotate -90,0,0`, `--relief -0.5`, `--drain-at
