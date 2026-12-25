@@ -49,7 +49,11 @@ pub fn is_scene(head: &[u8]) -> bool {
 /// Reads every model on the plate in `source`, with its supports.
 pub fn read<R: Read + Seek>(mut source: R) -> Result<Vec<Model>, ChituboxError> {
     let length = source.seek(SeekFrom::End(0))?;
-    let mut file = File { source, length };
+    let mut file = File {
+        source,
+        length,
+        unread: length.saturating_mul(2),
+    };
     if length < HEADER_BYTES as u64 {
         return Err(ChituboxError::NotAScene);
     }
@@ -63,15 +67,6 @@ pub fn read<R: Read + Seek>(mut source: R) -> Result<Vec<Model>, ChituboxError> 
     let [count, table_at] = [4, 8].map(|at| u64::from(word(&header, at)));
     let table = file.section("the table of models", table_at, count * ENTRY_BYTES as u64)?;
     let entries: Vec<Entry> = (table.as_chunks().0.iter()).map(Entry::of).collect();
-    // No two models share a mesh, so together they are no longer than the file.
-    let meshes: u64 = (entries.iter())
-        .map(|entry| u64::from(entry.mesh_bytes))
-        .sum();
-    if meshes > length {
-        return Err(ChituboxError::Truncated {
-            what: "the meshes".to_owned(),
-        });
-    }
     (entries.into_iter())
         .map(|entry| file.model(entry))
         .collect()
@@ -105,17 +100,21 @@ impl Entry {
 /// An open file, read a section at a time.
 pub(crate) struct File<R> {
     source: R,
-    pub length: u64,
+    length: u64,
+    /// How much may still be read: no two models share a section, so all of them together are no
+    /// longer than the file, and twice that leaves room for ones that overlap a little.
+    unread: u64,
 }
 
 impl<R: Read + Seek> File<R> {
     /// The `length` bytes from `at`, which are `what` to whoever is told they are not there.
     pub fn section(&mut self, what: &str, at: u64, length: u64) -> Result<Vec<u8>, ChituboxError> {
-        if at.saturating_add(length) > self.length {
+        if at.saturating_add(length) > self.length || length > self.unread {
             return Err(ChituboxError::Truncated {
                 what: what.to_owned(),
             });
         }
+        self.unread -= length;
         self.source.seek(SeekFrom::Start(at))?;
         let mut bytes = vec![0; length as usize];
         self.source.read_exact(&mut bytes)?;

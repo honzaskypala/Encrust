@@ -113,8 +113,8 @@ fn a_file_cut_short_or_reaching_past_its_end_says_so() {
 }
 
 #[test]
-fn a_mesh_listed_over_and_over_is_refused() {
-    // The mesh takes 240 bytes and an entry 216, so all of them are longer than the file.
+fn a_model_listed_over_and_over_is_refused() {
+    // What a model has takes over 1,000 bytes and its entry 216, so all are longer than the file.
     const MODELS: u8 = 200;
     let mut bytes = CTP.to_vec();
     for _ in 0..MODELS {
@@ -123,9 +123,7 @@ fn a_mesh_listed_over_and_over_is_refused() {
     bytes[4] = MODELS;
     bytes[24..32].copy_from_slice(&(CTP.len() as u64).to_le_bytes());
     let read = read_bytes(&bytes);
-    assert!(
-        matches!(read, Err(ChituboxError::Truncated { what }) if what == "the mesh of cube.stl")
-    );
+    assert!(matches!(read, Err(ChituboxError::Truncated { .. })));
 }
 
 #[test]

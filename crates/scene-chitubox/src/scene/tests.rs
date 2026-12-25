@@ -112,6 +112,21 @@ fn a_file_cut_short_says_so() {
 }
 
 #[test]
+fn supports_listed_over_and_over_are_refused() {
+    // The supports of a model take 800 bytes and its entry 680, so all are longer than the file
+    // though the mesh, cut to one face, is not.
+    const MODELS: usize = 200;
+    let mut bytes = CUBE.to_vec();
+    let mut entry = CUBE[ENTRY..ENTRY + ENTRY_BYTES].to_vec();
+    entry[NAME_BYTES + 20..NAME_BYTES + 24].copy_from_slice(&36_u32.to_le_bytes());
+    bytes[4..8].copy_from_slice(&(MODELS as u32).to_le_bytes());
+    bytes[8..12].copy_from_slice(&(CUBE.len() as u32).to_le_bytes());
+    bytes.extend(entry.repeat(MODELS));
+    let read = read_bytes(&bytes);
+    assert!(matches!(read, Err(ChituboxError::Truncated { .. })));
+}
+
+#[test]
 fn a_damaged_mesh_is_refused() {
     for bytes in [
         patched(ENTRY + 276, 35_u32.to_le_bytes()),

@@ -31,10 +31,8 @@ pub(crate) fn read<R: Read + Seek>(file: &mut File<R>) -> Result<Vec<Model>, Chi
     let rafts = rafts * RAFT_BYTES as u64;
     let rafts = file.section("the table of rafts", long(&header, 32), rafts)?;
 
-    // No two models share a mesh, so together they are no longer than the file.
-    let mut unread = file.length;
     (table.as_chunks::<ENTRY_BYTES>().0.iter())
-        .map(|entry| model(file, entry, &rafts, &mut unread))
+        .map(|entry| model(file, entry, &rafts))
         .collect()
 }
 
@@ -42,23 +40,17 @@ fn model<R: Read + Seek>(
     file: &mut File<R>,
     entry: &[u8; ENTRY_BYTES],
     rafts: &[u8],
-    unread: &mut u64,
 ) -> Result<Model, ChituboxError> {
     let name = file.section("the name of a model", long(entry, 184), long(entry, 176))?;
     let name = file_name(&name);
     // Between the two, at 16, is how high the middle of the model is over its lowest point.
     let position = vec3(entry, 8).truncate();
     let lift_mm = float(entry, 20);
-    let mesh = mesh(
-        file,
-        &format!("the mesh of {name}"),
-        long(entry, 192),
-        unread,
-    )?
-    .filter(|_| is_near(position.extend(lift_mm)))
-    .ok_or_else(|| ChituboxError::BadMesh {
-        model: name.clone(),
-    })?;
+    let mesh = mesh(file, &format!("the mesh of {name}"), long(entry, 192))?
+        .filter(|_| is_near(position.extend(lift_mm)))
+        .ok_or_else(|| ChituboxError::BadMesh {
+            model: name.clone(),
+        })?;
     let mut supports =
         supports(file, &format!("the supports of {name}"), entry)?.ok_or_else(|| {
             ChituboxError::BadSupports {
@@ -75,23 +67,16 @@ fn model<R: Read + Seek>(
     })
 }
 
-/// The mesh listed at `at`, or `None` where it is none; what it takes is off `unread`, the bytes
-/// all the meshes still to come have.
+/// The mesh listed at `at`, or `None` where it is none.
 fn mesh<R: Read + Seek>(
     file: &mut File<R>,
     what: &str,
     at: u64,
-    unread: &mut u64,
 ) -> Result<Option<Mesh>, ChituboxError> {
     let header = file.section(what, at, MESH_BYTES as u64)?;
     let [corners_at, corners, faces_at, indices] = [8, 16, 24, 32].map(|at| long(&header, at));
     let corners = corners.saturating_mul(CORNER_BYTES as u64);
     let indices = indices.saturating_mul(INDEX_BYTES as u64);
-    *unread = unread
-        .checked_sub(corners.saturating_add(indices))
-        .ok_or_else(|| ChituboxError::Truncated {
-            what: what.to_owned(),
-        })?;
     let corners = file.section(what, corners_at, corners)?;
     let corners = corners.as_chunks::<CORNER_BYTES>().0;
     let indices = file.section(what, faces_at, indices)?;
