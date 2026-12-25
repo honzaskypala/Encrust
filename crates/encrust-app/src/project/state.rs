@@ -136,6 +136,7 @@ fn object_state(scene: &Scene, object: &SceneObject) -> ObjectState {
         summary: Summary {
             vertices_merged: object.summary.vertices_merged,
             faces_removed: object.summary.faces_removed,
+            seams_stitched: object.summary.seams_stitched,
             orientation: object.summary.orientation,
             diagnostics: object.summary.diagnostics.clone(),
         },
@@ -296,6 +297,7 @@ pub(super) fn restore_objects(
                 summary: ImportSummary {
                     vertices_merged: state.summary.vertices_merged,
                     faces_removed: state.summary.faces_removed,
+                    seams_stitched: state.summary.seams_stitched,
                     orientation: state.summary.orientation,
                     diagnostics: state.summary.diagnostics,
                 },

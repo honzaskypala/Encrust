@@ -9,9 +9,9 @@
 
 1. **Import.** `core-mesh-io` parses a file into a `core_geometry::Mesh` — vertices plus
    triangle indices, millimetres, model space — unwelded. `weld` gives it topology,
-   `diagnose` reports what is wrong, `orient_outward` fixes the winding, and `fill_holes`
-   with `remove_duplicate_faces` mend what is open or drawn twice when the user asks for
-   it (ADR 0194, 0195). A file that carries UVs and an image brings them along in
+   `settle` drops faces drawn twice, stitches seams and fixes the winding, for every door
+   alike (ADR 0521), and `diagnose` reports what is still wrong; `mend` closes what is open
+   when the user asks for it (ADR 0194, 0195). A file that carries UVs and an image brings them along in
    `Loaded`, for `core_volume::press` to turn into relief (ADR 0115, 0116).
    See `docs/design/mesh-repair.md`.
 2. **Placement.** A `Transform` puts the mesh on the plate. Slicing works on transformed
@@ -71,7 +71,7 @@ that bind it are in `.claude/rules/architecture.md`.
 |---|---|
 | `core-geometry` | Geometry every crate shares: `Mesh`, `Aabb`, `Transform`, `Bvh` and its queries, `Region`, `Adjacency`, `FastMap`/`FastSet`; repair (`weld`, `diagnose`, `orient_outward`, `fill_holes`, `mend`), cuts and splits, `surface_path`, `convex_hull`, and the primitives tests build from (`cuboid`, `ball`, `cylinder`, …). Its `lib.rs` re-exports are the catalogue |
 | `core-mesh-io` | Model files read: `MeshLoader` over a path or a `ModelFile` into `Loaded`, by `StlLoader`, `ObjLoader` and `ThreeMfLoader`, with their textures, and `decode_picture`; and written: `write_mesh`, `mesh_bytes` of `ExportPart`s as a 3MF or an STL by `MeshFormat` (ADR 0484) |
-| `scene-chitubox` | Chitubox projects read into plain data, knowing nothing of how Encrust prints: a `Model` with its mesh and place, the `Supports` under it as `Part`s by `PartKind`, `is_scene`, `ChituboxError`; `core-engine` makes a project of them (ADR 0521) |
+| `scene-chitubox` | Chitubox projects read into plain data, knowing nothing of how Encrust prints: a `Model` with its mesh and place, the `Supports` under it as `Part`s by `PartKind`, `is_scene`, `ChituboxError`; `core-engine` makes a project of them (ADR 0522) |
 | `core-slicer` | A mesh cut into layers: `SliceSettings`, `LayerPlan` and `adaptive_plan`, `SliceEngine`/`PlaneSliceEngine` into `Sliced` `Layer`s of `Contour`s, `Windows` sampling a layer, `offset_contours` |
 | `core-raster` | Contours into pixels: `Rasterizer`/`ScanlineRasterizer` into `LayerRuns` and `LayerMask`, `RasterSettings`, the anti-aliased `Grey`, `downsample`, and `rings_of`, a mask traced back into rings |
 | `core-analysis` | What a layer cures and what it risks: `cure` into `Cured` `Piece`s, `pull_n`, `Measured` with its `Risk`s — islands, levers, peels, suction cups, thin pieces — `holds_for_lever` and `TipLoads`, what each tip carries on the spring its tree makes (ADR 0163, 0281, 0455) |
@@ -316,7 +316,7 @@ path or in a page its bytes, and depending on nothing in the workspace at all �
 main.rs      the one argument, the logger, and a call into the library
 lib.rs       the modules, `run` — window options and the model to open on startup — and
              `run_web`, the same on a canvas
-files.rs     Handed: a file the user gave, a path or its bytes; the dialogs that ask for one
+files.rs     Handed: a file the user gave, a path or its bytes; dialogs.rs asks for one
 app.rs       SlicerApp: mode, tool, and the four groups of state.rs
 state.rs     Doc, View, Tools, Machine: the window state in the groups it travels in
 tool_settings.rs

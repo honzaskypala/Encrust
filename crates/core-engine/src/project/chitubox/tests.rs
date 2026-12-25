@@ -214,8 +214,9 @@ fn a_seam_with_corners_on_one_side_alone_is_closed() {
     mesh.faces[0] = [a, middle, c];
     mesh.faces.push([middle, b, c]);
     assert!(!diagnose(&mesh).is_closed());
-    let diagnostics = stood(mesh, 0.0, Vec::new(), None).summary.diagnostics;
-    assert!(diagnostics.is_closed(), "{diagnostics:?}");
+    let summary = stood(mesh, 0.0, Vec::new(), None).summary;
+    assert_eq!(summary.seams_stitched, 1);
+    assert!(summary.diagnostics.is_closed(), "{summary:?}");
 }
 
 #[test]
