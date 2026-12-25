@@ -111,10 +111,12 @@ impl Properties {
         (!name.is_empty()).then(|| name.to_owned())
     }
 
-    /// Lychee gives a whole path here where the model lay on another drive: that is none.
+    /// Lychee gives a whole path here where the model lay on another drive: that is none. Elsewhere
+    /// a `:` is one of the name, as macOS keeps a `/` typed in Finder.
     fn way(&self) -> Option<String> {
         let way = self.relative.as_ref()?.replace('\\', "/");
-        let is_way = (way.split('/')).all(|part| !part.is_empty() && !part.contains(':'));
+        let is_drive = |part: &str| matches!(part.as_bytes(), [_, b':']);
+        let is_way = (way.split('/')).all(|part| !part.is_empty() && !is_drive(part));
         is_way.then_some(way)
     }
 }
@@ -564,6 +566,10 @@ mod tests {
         assert_eq!(
             way("..\\parts\\bust.stl").as_deref(),
             Some("../parts/bust.stl")
+        );
+        assert_eq!(
+            way("../STL 1:35/bust.stl").as_deref(),
+            Some("../STL 1:35/bust.stl")
         );
         for whole in [
             "/bust.stl",

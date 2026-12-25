@@ -41,7 +41,8 @@ same frame and faces inwards, so its signed volume is negative.
 
 For a `.lyt` the object's `properties.absolute` and `properties.relative` are the path of the
 model's file on the machine that saved it, with that machine's separators; `relative` counts from
-the scene, and holds a whole path where the model lay on another drive. `center` is the middle of
+the scene, and holds a whole path where the model lay on another drive. A `:` that is not a drive's
+is macOS's for a `/` in a name. `center` is the middle of
 its bounding box in the file's own coordinates, which the mesh is moved by, and `dimension` the size
 of the box before scale. `repair.fillHoles` says that Lychee closed the holes of the surface when it
 read it. Objects with one `properties.hash` are copies of one model.
