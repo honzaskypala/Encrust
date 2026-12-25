@@ -413,6 +413,19 @@ fn a_raft_with_less_than_a_slab_is_no_slab() {
 }
 
 #[test]
+fn struts_all_on_one_line_are_not_each_linked_to_all() {
+    let strut = |at: usize| {
+        let z = at as Scalar * 0.1;
+        let top = Vec3::new(0.0, 0.0, z + 400.0);
+        part(PartKind::Pillar, top, top.with_z(z), [0.5, 0.5])
+    };
+    let struts: Vec<Part> = (0..3_000).map(strut).collect();
+    let links = frame::Frame::of(&struts).links();
+    let links: usize = links.iter().map(Vec::len).sum();
+    assert!(links <= 3_000 * 2 * 1_001, "{links} links");
+}
+
+#[test]
 fn a_support_that_cannot_stand_is_left_to_grow_again() {
     // One with nothing under it, and one whose contact is inside its own foot.
     let hangs = tip(Vec3::new(3.0, 0.0, -5.0), Vec3::new(3.0, 0.0, -7.0));

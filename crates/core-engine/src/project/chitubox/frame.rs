@@ -11,6 +11,10 @@ const CELL_MM: Scalar = 2.0;
 /// A pillar further off plumb than this is a limb or a brace, mm.
 const PLUMB_MM: Scalar = 0.3;
 
+/// The most joints looked for along one strut, far past any support: a file may lay all of its
+/// struts on one line, and the work would grow with the square of them.
+const MOST_MET: usize = 1_000;
+
 /// Where bodies of supports meet, or where one touches the model.
 pub(super) struct Joint {
     pub at: Vec3,
@@ -165,6 +169,7 @@ impl Frame {
                 (0.0..=length_mm).contains(reach_mm)
                     && self.joints[*joint].at.distance(on_axis) <= SAME_JOINT_MM
             })
+            .take(MOST_MET)
             .collect();
         met.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         met.dedup();
