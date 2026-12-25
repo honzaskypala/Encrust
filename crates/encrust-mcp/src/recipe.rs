@@ -21,7 +21,7 @@ pub use shape::{Cut, Mend, Modelling, Relief};
 pub use slicing::Slicing;
 
 /// What the command line opens as a project: the window's own, and Chitubox's.
-const PROJECTS: [&str; 2] = ["encrust", "chitubox"];
+const PROJECTS: [&str; 3] = ["encrust", "chitubox", "ctp"];
 
 /// The preparation of one model for one printer and resin.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

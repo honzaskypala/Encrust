@@ -53,6 +53,7 @@
 			<key>CFBundleTypeExtensions</key>
 			<array>
 				<string>chitubox</string>
+				<string>ctp</string>
 			</array>
 		</dict>
 	</array>

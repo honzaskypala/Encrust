@@ -64,7 +64,7 @@ fn a_support_is_read_a_body_at_a_time() {
             ends: [Vec3::new(-3.0, -3.0, -4.85), Vec3::new(-3.0, -3.0, -7.0)],
             radii_mm: [0.2, 0.5],
             depth_mm: 0.4,
-            faces: 60,
+            is_square: false,
         }
     );
     let foot = supports.parts[4];

@@ -55,7 +55,7 @@ pub struct SliceCommand {
 #[derive(clap::Args, Debug)]
 pub struct PlateArgs {
     /// Meshes to slice together (`.stl`, `.obj`, `.3mf`), or one plate file (`.toml`) or
-    /// project (`.encrust` or Chitubox's `.chitubox`).
+    /// project (`.encrust` or Chitubox's `.chitubox` or `.ctp`).
     #[arg(required = true, value_name = "INPUT")]
     pub inputs: Vec<PathBuf>,
 

@@ -8,13 +8,14 @@
 Many models are handed out supported in Chitubox, as `.chitubox` projects. Such a file holds where
 each model stands and every support body by body, which an exported STL loses. The format is not
 published, but it is plain: a table, triangles and records of 72 bytes (`docs/formats/chitubox.md`).
+The newer `.ctp` holds the same bodies in another container.
 Two things in it have no counterpart in ours. The bodies are not linked, and a brace is told from a
 limb by nothing. And a model stands so far from the middle of the plate, whose size the file does not
 say.
 
 ## Decision
 
-A `.chitubox` opens as a project. `scene-chitubox` reads the file into plain data, knows nothing of
+A `.chitubox` or a `.ctp` opens as a project. `scene-chitubox` reads the file into plain data, knows nothing of
 how Encrust prints and takes `core-geometry` alone. `core_engine::project::read_from` tells it by its
 first bytes and turns it into a `Project`, so the window, the command line, the chat client's server
 and the browser open one through the call they already make.
@@ -47,7 +48,9 @@ drew, the most where our braces are denser than its or its flat raft gets our li
 alone held a pillar with nothing under it is taken for its limb. A command that prints such a project
 needs a printer named, as the file names none; `inspect` does not, and counts from the middle of the
 plate.
-Reopen when a file departs from the format page, or to read Chitubox Pro's `.ctp`.
+A `.ctp` says how a protection case round a raft was made. Encrust has none, so such a model stands on
+feet, as it does from a `.chitubox`, which does not mention it.
+Reopen when a file departs from the format page, or when Encrust can lay a protection case.
 
 ## Alternatives considered
 

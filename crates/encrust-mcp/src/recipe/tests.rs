@@ -39,12 +39,14 @@ fn a_job_with_no_machine_is_checked_on_the_standard_one_but_a_project_on_its_own
         String::new(),
     );
 
-    let of_chitubox = Recipe {
-        model: PathBuf::from("/plates/a.CHITUBOX"),
+    let of_chitubox = ["a.CHITUBOX", "a.ctp"].map(|name| Recipe {
+        model: PathBuf::from("/plates").join(name),
         ..project.clone()
-    };
+    });
 
-    assert!(of_chitubox.is_project(), "it opens as a project");
+    for scene in of_chitubox {
+        assert!(scene.is_project(), "{:?} opens as a project", scene.model);
+    }
     assert_eq!(
         unnamed.flags()[1..3],
         ["--standard-machine", "--center"],

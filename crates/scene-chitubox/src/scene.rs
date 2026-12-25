@@ -3,10 +3,10 @@ use std::io::{Read, Seek, SeekFrom};
 use core_geometry::{Mesh, Scalar, Vec2, Vec3};
 
 use crate::part::{PART_BYTES, rafts};
-use crate::{ChituboxError, Raft, Supports};
+use crate::{ChituboxError, Raft, Supports, ctp};
 
-/// What a Chitubox project is called, without the dot.
-pub const EXTENSION: &str = "chitubox";
+/// What a Chitubox project is called, without the dot: the older format, then the newer.
+pub const EXTENSIONS: [&str; 2] = ["chitubox", "ctp"];
 
 const MAGIC: u32 = 0xAB23_1243;
 /// The magic, how many models there are, and where their table starts.
@@ -41,7 +41,9 @@ pub struct Model {
 
 /// Whether a file starting with `head`, four bytes or more, is a Chitubox project.
 pub fn is_scene(head: &[u8]) -> bool {
-    head.starts_with(&MAGIC.to_le_bytes())
+    [MAGIC, ctp::MAGIC]
+        .iter()
+        .any(|magic| head.starts_with(&magic.to_le_bytes()))
 }
 
 /// Reads every model on the plate in `source`, with its supports.
@@ -55,7 +57,10 @@ pub fn read<R: Read + Seek>(mut source: R) -> Result<Vec<Model>, ChituboxError> 
     if !is_scene(&header) {
         return Err(ChituboxError::NotAScene);
     }
-    let (count, table_at) = (u64::from(word(&header, 4)), word(&header, 8));
+    if word(&header, 0) == ctp::MAGIC {
+        return ctp::read(&mut file);
+    }
+    let [count, table_at] = [4, 8].map(|at| u64::from(word(&header, at)));
     let table = file.section("the table of models", table_at, count * ENTRY_BYTES as u64)?;
     let entries: Vec<Entry> = (table.as_chunks().0.iter()).map(Entry::of).collect();
     // No two models share a mesh, so together they are no longer than the file.
@@ -99,20 +104,20 @@ impl Entry {
 }
 
 /// An open file, read a section at a time.
-struct File<R> {
+pub(crate) struct File<R> {
     source: R,
-    length: u64,
+    pub length: u64,
 }
 
 impl<R: Read + Seek> File<R> {
     /// The `length` bytes from `at`, which are `what` to whoever is told they are not there.
-    fn section(&mut self, what: &str, at: u32, length: u64) -> Result<Vec<u8>, ChituboxError> {
-        if u64::from(at) + length > self.length {
+    pub fn section(&mut self, what: &str, at: u64, length: u64) -> Result<Vec<u8>, ChituboxError> {
+        if at.saturating_add(length) > self.length {
             return Err(ChituboxError::Truncated {
                 what: what.to_owned(),
             });
         }
-        self.source.seek(SeekFrom::Start(u64::from(at)))?;
+        self.source.seek(SeekFrom::Start(at))?;
         let mut bytes = vec![0; length as usize];
         self.source.read_exact(&mut bytes)?;
         Ok(bytes)
@@ -120,7 +125,7 @@ impl<R: Read + Seek> File<R> {
 
     fn model(&mut self, entry: Entry) -> Result<Model, ChituboxError> {
         let what = format!("the mesh of {}", entry.name);
-        let bytes = self.section(&what, entry.mesh_at, u64::from(entry.mesh_bytes))?;
+        let bytes = self.section(&what, entry.mesh_at.into(), entry.mesh_bytes.into())?;
         let stands = entry.position.extend(entry.lift_mm);
         let mesh =
             mesh(&bytes)
@@ -142,15 +147,19 @@ impl<R: Read + Seek> File<R> {
             return Ok(Supports::default());
         }
         let what = format!("the supports of {}", entry.name);
-        let header = self.section(&what, entry.supports_at, SUPPORTS_HEADER_BYTES as u64)?;
-        let [count, parts_at] = [0, 4].map(|at| word(&header, at));
-        let bytes = self.section(&what, parts_at, u64::from(count) * PART_BYTES as u64)?;
+        let header = self.section(
+            &what,
+            entry.supports_at.into(),
+            SUPPORTS_HEADER_BYTES as u64,
+        )?;
+        let [count, parts_at] = [0, 4].map(|at| u64::from(word(&header, at)));
+        let bytes = self.section(&what, parts_at, count * PART_BYTES as u64)?;
         let mut supports = Supports::read(&bytes).ok_or_else(|| ChituboxError::BadSupports {
             model: entry.name.clone(),
         })?;
         let mut bodies = rafts(&bytes);
         if let Some((at, length)) = bodies.next() {
-            let drawn = self.section(&what, at, u64::from(length))?;
+            let drawn = self.section(&what, at.into(), length.into())?;
             supports.raft = mesh(&drawn).and_then(|mesh| Raft::drawn(&mesh, 1 + bodies.count()));
         }
         Ok(supports)
@@ -159,20 +168,21 @@ impl<R: Read + Seek> File<R> {
 
 /// The faces in `bytes`, or `None` where they are no mesh.
 fn mesh(bytes: &[u8]) -> Option<Mesh> {
-    let faces = bytes.len() / FACE_BYTES;
-    if faces == 0 || !bytes.len().is_multiple_of(FACE_BYTES) {
+    let (corners, rest) = bytes.as_chunks::<{ FACE_BYTES / 3 }>();
+    let corners = corners.iter().map(|corner| vec3(corner, 0)).collect();
+    rest.is_empty().then(|| mesh_of(corners)).flatten()
+}
+
+/// The mesh each three of whose `corners` are a face, or `None` where they are none.
+pub(crate) fn mesh_of(corners: Vec<Vec3>) -> Option<Mesh> {
+    let is_whole = !corners.is_empty() && corners.len().is_multiple_of(3);
+    if !is_whole || !corners.iter().copied().all(is_near) {
         return None;
     }
-    let vertices: Vec<Vec3> = (bytes.as_chunks::<{ FACE_BYTES / 3 }>().0.iter())
-        .map(|corner| vec3(corner, 0))
-        .collect();
-    if !vertices.iter().copied().all(is_near) {
-        return None;
-    }
-    let faces = (0..faces as u32)
+    let faces = (0..corners.len() as u32 / 3)
         .map(|face| [face * 3, face * 3 + 1, face * 3 + 2])
         .collect();
-    Some(Mesh::new(vertices, faces))
+    Some(Mesh::new(corners, faces))
 }
 
 /// Whether a point is a place on some printer, which a damaged coordinate is not.

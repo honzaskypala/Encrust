@@ -7,8 +7,6 @@ use super::groups::{Foot, Sizes, commonest, hundredths};
 
 /// How much of a trunk is left over its foot at the least, mm: a joint in the foot is no joint.
 const OVER_FOOTING_MM: Scalar = 0.2;
-/// How many triangles a square foot is drawn with; a round one has hundreds.
-const SQUARE_FOOT_FACES: u32 = 12;
 
 /// What a model's supports stand on the plate with.
 pub(super) struct Feet {
@@ -41,7 +39,7 @@ impl Feet {
                     let foot = Foot {
                         across: hundredths(upper.max(lower) * 2.0),
                         thickness: hundredths((top.z - base.z).abs()),
-                        is_square: part.faces == SQUARE_FOOT_FACES,
+                        is_square: part.is_square,
                     };
                     height_mm = height_mm.max(top.z.max(base.z) - plate_z);
                     at.insert(base.truncate(), (base, foot));

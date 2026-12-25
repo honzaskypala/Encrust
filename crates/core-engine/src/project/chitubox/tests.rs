@@ -42,7 +42,7 @@ fn part(kind: PartKind, from: Vec3, to: Vec3, radii_mm: [Scalar; 2]) -> Part {
         ends: [from, to],
         radii_mm,
         depth_mm: 0.0,
-        faces: 60,
+        is_square: false,
     }
 }
 
@@ -463,5 +463,15 @@ fn a_damaged_chitubox_project_says_what_is_wrong() {
         refused,
         Err(ProjectError::Chitubox(ChituboxError::Truncated { .. }))
     ));
-    assert!(OPENS.contains(&"chitubox"));
+}
+
+#[test]
+fn both_formats_of_chitubox_make_the_same_project() {
+    let [older, newer] = ["chitubox", "ctp"].map(|extension| {
+        assert!(OPENS.contains(&extension));
+        let path = std::path::Path::new(SCENE).with_extension(extension);
+        let project = load(&path).expect("the fixture is a project");
+        serde_json::to_value(project.manifest).expect("it is saved so")
+    });
+    assert_eq!(newer, older);
 }

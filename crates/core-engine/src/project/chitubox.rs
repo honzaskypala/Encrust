@@ -130,7 +130,8 @@ impl Body {
 fn raft(supports: &Supports) -> Raft {
     let default = Raft::default();
     Raft {
-        enabled: (supports.parts.iter()).any(|part| part.kind == PartKind::Raft),
+        enabled: supports.raft.is_some()
+            || (supports.parts.iter()).any(|part| part.kind == PartKind::Raft),
         style: match supports.raft.map(|raft| raft.kind) {
             Some(RaftKind::Grid) => RaftStyle::Grid,
             Some(RaftKind::Strips) => RaftStyle::Connected,

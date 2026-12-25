@@ -13,7 +13,7 @@ use crate::{json, pipeline};
 #[derive(clap::Args, Debug)]
 pub struct InspectCommand {
     /// Mesh to look at: `.stl`, `.obj` or `.3mf`; a project (`.encrust` or Chitubox's
-    /// `.chitubox`) lists its objects by the ids `--only` takes.
+    /// `.chitubox` or `.ctp`) lists its objects by the ids `--only` takes.
     pub input: PathBuf,
 
     #[command(flatten)]

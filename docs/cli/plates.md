@@ -113,9 +113,9 @@ encrust estimate plate.encrust --plate 2 --printer elegoo-mars-3-pro --resin my-
 encrust estimate plate.encrust --plate 2 --machine-on-every-plate --project-out plate.encrust
 ```
 
-A Chitubox project (`.chitubox`) is taken wherever a project is, about the middle of the plate of the
-printer you name (ADR 0522); `inspect` needs no printer and counts from the middle. `--project-out`
-keeps it as a project and is refused over the file itself:
+A Chitubox project (`.chitubox`, `.ctp`) is taken wherever a project is, about the middle of the plate
+of the printer you name (ADR 0522); `inspect` needs no printer and counts from the middle.
+`--project-out` keeps it as a project and is refused over the file itself:
 
 ```sh
 encrust inspect bust.chitubox

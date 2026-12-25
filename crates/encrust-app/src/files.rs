@@ -217,10 +217,10 @@ pub const PICTURES: [&str; 5] = ["png", "jpg", "jpeg", "bmp", "tga"];
 
 /// The project file, which is the one thing the window writes and reads back whole, and the
 /// project of another slicer that opens as one.
-pub const PROJECTS: [&str; 2] = core_engine::project::OPENS;
+pub const PROJECTS: [&str; 3] = core_engine::project::OPENS;
 
 /// The scenes of another slicer: they open as projects, and are looked for among models too.
-pub const SCENES: [&str; PROJECTS.len() - 1] = [PROJECTS[1]];
+pub const SCENES: [&str; PROJECTS.len() - 1] = [PROJECTS[1], PROJECTS[2]];
 
 /// What a model is read from: a mesh, or a sliced file built back into one (ADR 0294).
 pub const MODELS: [&str; MESHES.len() + crate::sliced::EXTENSIONS.len()] =
@@ -470,7 +470,7 @@ mod tests {
 
     #[test]
     fn a_dialog_for_a_model_offers_the_scenes_of_another_slicer() {
-        for name in ["bust.chitubox", "bust.CHITUBOX"] {
+        for name in ["bust.chitubox", "bust.CHITUBOX", "bust.ctp"] {
             assert!(Wanted::Model.takes(Path::new(name)), "{name}");
         }
         assert!(!Wanted::Model.takes(Path::new("plate.encrust")));
@@ -505,7 +505,7 @@ mod tests {
         for extension in [".stl", ".goo", ".mtl"] {
             assert!(listed.split(',').any(|one| one == extension), "{extension}");
         }
-        assert_eq!(Wanted::Project.accept(true), ".encrust,.chitubox");
+        assert_eq!(Wanted::Project.accept(true), ".encrust,.chitubox,.ctp");
         assert_eq!(Wanted::Model.accept(false), "");
     }
 

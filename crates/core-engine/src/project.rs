@@ -49,7 +49,11 @@ use serde::{Deserialize, Serialize};
 pub const EXTENSION: &str = "encrust";
 
 /// Every extension that opens as a project; all but the first are read and never written.
-pub const OPENS: [&str; 2] = [EXTENSION, scene_chitubox::EXTENSION];
+pub const OPENS: [&str; 3] = [
+    EXTENSION,
+    scene_chitubox::EXTENSIONS[0],
+    scene_chitubox::EXTENSIONS[1],
+];
 
 /// How much of a file tells a Chitubox project from one of ours.
 const HEAD_BYTES: u64 = 4;

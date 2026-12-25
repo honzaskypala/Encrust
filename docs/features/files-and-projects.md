@@ -11,9 +11,9 @@ Part of [what Encrust can do](../features.md).
   cavities and drain holes already cut, so nothing is recalculated. A project whose holes
   were last changed on the command line, or saved by a version before this, cuts them again
   once on opening.
-- Open a **Chitubox project** (`.chitubox`) you saved or were given: every model where it stood from
-  the middle of the plate, on your own printer's plate, and its supports, which you can edit as any
-  others. Chitubox's braces are replaced by Encrust's own. It opens as an unsaved project, so Save
+- Open a **Chitubox project** (`.chitubox`, `.ctp`) you saved or were given: every model where it
+  stood from the middle of the plate, on your own printer's plate, and its supports, which you can
+  edit as any others. Chitubox's braces are replaced by Encrust's own. It opens as an unsaved project, so Save
   asks for a name and the file is never written over. A plate full of supports can take several
   seconds to open; a notice shows it and can cancel it. On macOS the installed app is also offered
   for one in Finder, under Open With.
@@ -47,10 +47,9 @@ Part of [what Encrust can do](../features.md).
 - Open other 3D formats (STEP, PLY, AMF and so on).
 - Open a 3MF whose model is not UTF-8, such as an object named in Latin-1: it is refused
   as malformed.
-- Open a `.ctp`, which CHITUBOX One and Pro save unless `.chitubox` is picked in the dialog. A
-  `.chitubox` holds no printer, resin or print settings, models of a second platform open beside the
-  plate (**Arrange** moves them on), and what was hollowed, drilled or turned in Chitubox cannot be
-  undone here: the file keeps the result.
+- Take the printer, the resin or a protection case round a raft from a Chitubox project. Models of a
+  second platform open beside the plate (**Arrange** moves them on), and what was hollowed, drilled or
+  turned in Chitubox cannot be undone here: the file keeps the result.
 - Open a project saved by version 3 or older of the project format.
 - Open a project saved by Encrust 0.11 or later in Encrust 0.10 or earlier.
 
