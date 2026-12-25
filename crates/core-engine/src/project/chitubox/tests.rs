@@ -413,6 +413,22 @@ fn a_raft_with_less_than_a_slab_is_no_slab() {
 }
 
 #[test]
+fn a_pillar_wider_than_any_support_is_as_wide_as_one_may_be() {
+    let mut parts = pillar(Vec3::new(0.0, 0.0, -7.0));
+    parts[0].radii_mm = [900.0, 900.0];
+    let parts = [
+        &[tip(Vec3::new(0.0, 0.0, -5.0), parts[0].ends[0])],
+        &parts[..],
+    ]
+    .concat();
+    let object = stood(cube(), 5.0, parts, None);
+    let widest = (object.supports.frozen.iter())
+        .flat_map(SupportTree::nodes)
+        .fold(0.0, |widest: Scalar, node| widest.max(node.radius_mm));
+    assert_eq!(widest, 5.0, "a trunk is 10 mm across at most");
+}
+
+#[test]
 fn struts_all_on_one_line_are_not_each_linked_to_all() {
     let strut = |at: usize| {
         let z = at as Scalar * 0.1;

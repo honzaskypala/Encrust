@@ -2,6 +2,7 @@ use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 use core_geometry::{FastMap, Scalar, Vec3, cell_of_point, cells_around};
+use printer_profiles::ranges::support::TRUNK_DIAMETER;
 use scene_chitubox::{Part, PartKind};
 
 /// How far apart two bodies that meet may end, mm: Chitubox lets them overlap by hundredths.
@@ -66,7 +67,10 @@ impl Frame {
             let [from, to] = part.ends;
             if from.distance(to) > SAME_JOINT_MM {
                 let ends = [frame.joint(from, contacts[0]), frame.joint(to, contacts[1])];
-                frame.struts.push(Strut { part: *part, ends });
+                // Wider than any support of ours it would be a body of its own.
+                let radii_mm = (part.radii_mm).map(|mm| mm.min(TRUNK_DIAMETER.end() / 2.0));
+                let part = Part { radii_mm, ..*part };
+                frame.struts.push(Strut { part, ends });
             }
         }
         frame
