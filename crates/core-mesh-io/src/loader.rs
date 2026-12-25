@@ -1,6 +1,6 @@
 use std::fs::File;
 use std::io::{BufReader, Read, Seek};
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 
 use crate::{Loaded, MeshIoError, ObjLoader, StlLoader, ThreeMfLoader};
 
@@ -59,15 +59,22 @@ pub fn read_beside(directory: &Path, name: &str) -> Option<Vec<u8>> {
     within.then(|| std::fs::read(directory.join(name)).ok())?
 }
 
-/// A file named by its way from `directory`, which may lead out of it by `..`.
+/// Where a file named by its way from `directory` lies, which may lead out of it by `..`.
 ///
-/// For a file whose content is checked against what names it: anything else is [`read_beside`].
-/// A name with a root, a drive or a share is never read.
-pub fn read_relative(directory: &Path, name: &str) -> Option<Vec<u8>> {
+/// A name with a root, a drive or a share is none, nor is a device or a pipe, which may never end.
+fn relative_file(directory: &Path, name: &str) -> Option<PathBuf> {
     let name = Path::new(name);
     let relative =
         (name.components()).all(|part| !matches!(part, Component::RootDir | Component::Prefix(_)));
-    relative.then(|| std::fs::read(directory.join(name)).ok())?
+    let file = directory.join(name);
+    (relative && file.is_file()).then_some(file)
+}
+
+/// The bytes of a file [`relative_file`] finds.
+///
+/// For a file whose content is checked against what names it: anything else is [`read_beside`].
+pub fn read_relative(directory: &Path, name: &str) -> Option<Vec<u8>> {
+    std::fs::read(relative_file(directory, name)?).ok()
 }
 
 /// Picks a loader by file extension, case-insensitively.
@@ -115,6 +122,13 @@ mod tests {
         assert!(read_relative(fixtures(), "textured_quad.obj").is_some());
         let absolute = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
         assert!(read_relative(fixtures(), absolute).is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_relative_name_of_a_device_is_not_read() {
+        let up = "../".repeat(fixtures().components().count());
+        assert!(read_relative(fixtures(), &format!("{up}dev/null")).is_none());
     }
 
     #[test]
