@@ -42,6 +42,17 @@ fn a_model_is_read_where_it_stands() {
 }
 
 #[test]
+fn a_model_is_called_by_its_file_alone() {
+    // An older release wrote the whole path, of a machine with either kind of slash.
+    for path in [b"C:/a/b.stl\0", b"C:\\a\\b.stl\0"] {
+        let mut bytes = CUBE.to_vec();
+        bytes[ENTRY..ENTRY + path.len()].copy_from_slice(path);
+        let models = read_bytes(&bytes).expect("only the name is another");
+        assert_eq!(models[0].name, "b.stl");
+    }
+}
+
+#[test]
 fn a_support_is_read_a_body_at_a_time() {
     let models = read_bytes(CUBE).expect("the fixture is a project");
     let supports = &models[0].supports;

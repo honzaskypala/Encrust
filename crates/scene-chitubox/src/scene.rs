@@ -84,11 +84,11 @@ struct Entry {
 
 impl Entry {
     fn of(bytes: &[u8; ENTRY_BYTES]) -> Self {
-        let name = &bytes[..NAME_BYTES];
-        let end = name.iter().position(|byte| *byte == 0);
+        let path = bytes.split(|byte| *byte == 0).next().unwrap_or_default();
+        let path = String::from_utf8_lossy(&path[..path.len().min(NAME_BYTES)]);
         let placed = vec3(bytes, NAME_BYTES);
         Self {
-            name: String::from_utf8_lossy(&name[..end.unwrap_or(NAME_BYTES)]).into_owned(),
+            name: path.rsplit(['/', '\\']).next().unwrap_or(&path).to_owned(),
             position: placed.truncate(),
             lift_mm: placed.z,
             supports_at: word(bytes, NAME_BYTES + 12),

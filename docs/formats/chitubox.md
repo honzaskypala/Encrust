@@ -22,7 +22,7 @@ The table holds 680 bytes a model:
 
 | Offset | Type | Value |
 |---|---|---|
-| 0 | 256 bytes | the name of the file it came from, ended by a zero |
+| 0 | 256 bytes | the name of the file it came from, in older files its whole path, ended by a zero |
 | 256 | `f32` × 2 | where it stands across the plate, **from the middle of the plate**, mm |
 | 264 | `f32` | how far its lowest point is over the plate, mm |
 | 268 | `u32` | where its supports start, `0xFFFFFFFF` without any |
