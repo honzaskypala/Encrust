@@ -160,6 +160,7 @@ Not seen: a file of another release or of Chitubox Pro.
 | a contact over nothing, or lower than its foot | its contact, where Encrust grows a support again |
 | a raft | ours as thick: the solid one, which has a lip, the grid, or strips from foot to foot |
 | supports without a foot, or in a protection case | feet of our own sizes |
+| a body of another kind than those above | left out, with a warning in the log |
 
 A way down is the one over the least of slanted struts, then the shortest: a limb is crossed since
 nothing else holds what is over it, a brace is not since the pillar under it does. Of the 24,741 tips

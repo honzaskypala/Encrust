@@ -62,6 +62,13 @@ struct Body {
 
 impl Body {
     fn of(model: Model) -> Self {
+        if model.supports.unknown > 0 {
+            tracing::warn!(
+                model = model.name,
+                bodies = model.supports.unknown,
+                "bodies of supports of a kind Encrust does not know are left out"
+            );
+        }
         let mut welded = weld(&model.mesh, DEFAULT_WELD_TOLERANCE);
         let settled = settle(&mut welded.mesh, false);
         let summary = Summary {
