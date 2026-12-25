@@ -50,7 +50,10 @@ pub(super) fn bodies<'a, R: Read + Seek>(
             let kept = scene.mesh(model)?;
             // Lychee mends a file as it opens it, and keeps the mesh it mended.
             let mended = kept.is_none() && model.mended;
-            let mesh = kept.map_or_else(|| from_file(model, beside), Ok)?;
+            let copies: Vec<&Model> = (models.iter())
+                .filter(|other| key(other) == key(model))
+                .collect();
+            let mesh = kept.map_or_else(|| from_file(&copies, beside), Ok)?;
             place.insert((mesh, mended, scene.cavity(model)?));
         }
     }
@@ -59,14 +62,19 @@ pub(super) fn bodies<'a, R: Read + Seek>(
         .collect())
 }
 
-/// How far the size of a file may be off what the scene says and be the same model, mm.
+/// How far the size of a file may be off what the scene says and be the same model, mm as printed.
 const SAME_SIZE_MM: f32 = 0.05;
 
 /// The least cell of an infill, mm: the struts in a cavity grow by the cube of what it goes under.
 const LEAST_CELL_MM: f32 = 2.0;
 
-/// How near its model a contact is to be held by it, mm.
-const HELD_MM: f32 = 0.5;
+/// How near its model a contact is to be held by it, mm as printed.
+const HELD_MM: f32 = 0.2;
+
+/// One contact in how many may miss a file as long as the scene says, where it may stand in the
+/// cavity, and one of another length, which was written again since.
+const STRAYS_IN_THE_SAME: usize = 5;
+const STRAYS_IN_ANOTHER: usize = 50;
 
 /// Where the file of `model` is looked for in turn: where the scene says it lay, then beside it.
 pub(super) fn places(model: &Model) -> impl Iterator<Item = &str> {
@@ -75,8 +83,10 @@ pub(super) fn places(model: &Model) -> impl Iterator<Item = &str> {
     said.into_iter().chain(name.filter(|_| said != name))
 }
 
-/// The model's own file, the first of its [`places`] to hold it: another model is passed over.
-pub(super) fn from_file(model: &Model, beside: Beside<'_>) -> Result<Mesh, ProjectError> {
+/// The own file of the model all `copies` are of, the first of its [`places`] to hold it: another
+/// model is passed over.
+pub(super) fn from_file(copies: &[&Model], beside: Beside<'_>) -> Result<Mesh, ProjectError> {
+    let model = copies[0];
     let name = (model.file.as_deref()).ok_or_else(|| ProjectError::ModelNotKept {
         model: model.name.clone(),
     })?;
@@ -89,7 +99,7 @@ pub(super) fn from_file(model: &Model, beside: Beside<'_>) -> Result<Mesh, Proje
         let Some(bytes) = beside(place) else {
             continue;
         };
-        match fitting(model, file, bytes) {
+        match fitting(copies, file, bytes) {
             Ok(mesh) => return Ok(mesh),
             Err(error) => refused = error,
         }
@@ -99,7 +109,9 @@ pub(super) fn from_file(model: &Model, beside: Beside<'_>) -> Result<Mesh, Proje
 
 /// The mesh in `bytes` of `file`, centred on its bounding box as a scene counts from there, if it
 /// is the model the scene was made with.
-fn fitting(model: &Model, file: &str, bytes: Vec<u8>) -> Result<Mesh, ProjectError> {
+fn fitting(copies: &[&Model], file: &str, bytes: Vec<u8>) -> Result<Mesh, ProjectError> {
+    let model = copies[0];
+    let as_long = (model.file_bytes).map(|said| said == bytes.len() as u64);
     let path = Path::new(file);
     let extension = path.extension().unwrap_or_default().to_string_lossy();
     let loaded = loader_for_extension(&extension)?.read(ModelFile {
@@ -110,7 +122,8 @@ fn fitting(model: &Model, file: &str, bytes: Vec<u8>) -> Result<Mesh, ProjectErr
     let mut mesh = loaded.mesh;
     let bounds = placed_aabb(&mesh, Transform::default());
     let bounds = bounds.filter(|bounds| {
-        (model.size).is_none_or(|size| (bounds.maxs - bounds.mins).distance(size) < SAME_SIZE_MM)
+        let off = (model.size).map_or(Vec3::ZERO, |size| bounds.maxs - bounds.mins - size);
+        (copies.iter()).all(|copy| (off * copy.scale).length() < SAME_SIZE_MM)
     });
     let other = || ProjectError::OtherModel {
         model: model.name.clone(),
@@ -121,25 +134,41 @@ fn fitting(model: &Model, file: &str, bytes: Vec<u8>) -> Result<Mesh, ProjectErr
     for vertex in &mut mesh.vertices {
         *vertex -= middle;
     }
-    if !meets_supports(&mesh, model) {
+    if !is_the_model(&mesh, copies, as_long) {
         return Err(other());
     }
     Ok(mesh)
 }
 
-/// Whether most contacts of `model` lie on `mesh`: on a file turned, mirrored or carved anew they
-/// do not, whatever its size.
-fn meets_supports(mesh: &Mesh, model: &Model) -> bool {
+/// Whether `mesh`, as large as the model of `copies`, is that model: all but a few contacts lie on
+/// it, or where there are none to go by, its file is `as_long` as the scene says.
+fn is_the_model(mesh: &Mesh, copies: &[&Model], as_long: Option<bool>) -> bool {
     let bvh = Bvh::build(mesh);
-    // A prop between two walls may stand in the cavity, which the file knows nothing of.
-    let (held, loose): (Vec<Vec3>, Vec<Vec3>) = (model.supports.iter())
-        .filter(|support| !matches!(support.lower, End::Model { .. }))
-        .filter_map(|support| match support.upper {
-            End::Model { at, .. } => Some(at),
+    let contacts: Vec<bool> = (copies.iter())
+        .flat_map(|copy| {
+            copy.supports
+                .iter()
+                .map(move |support| (support, copy.scale))
+        })
+        .filter_map(|(support, scale)| match (support.upper, support.lower) {
+            (End::Model { at, .. }, End::Plate { .. }) => Some((at, scale)),
+            // A prop may stand in the cavity, and a brace left without its host end in the air.
             _ => None,
         })
-        .partition(|at| bvh.closest_within(*at, HELD_MM).is_some());
-    held.len() >= loose.len()
+        .map(|(at, scale)| {
+            bvh.closest(at)
+                .is_some_and(|hit| ((hit.point - at) * scale).length() <= HELD_MM)
+        })
+        .collect();
+    if contacts.is_empty() {
+        return as_long.unwrap_or(true);
+    }
+    let strays = contacts.iter().filter(|held| !**held).count();
+    let one_in = match as_long {
+        Some(true) => STRAYS_IN_THE_SAME,
+        _ => STRAYS_IN_ANOTHER,
+    };
+    strays * one_in <= contacts.len()
 }
 
 impl Body {

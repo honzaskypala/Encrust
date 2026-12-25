@@ -92,6 +92,8 @@ struct Properties {
     relative: Option<String>,
     /// The same, and all there is of a model that comes with Lychee, as a calibration cube.
     file: Option<String>,
+    /// How long that file was, in millions of bytes.
+    size: Option<f64>,
     diameter: Option<Scalar>,
     diameter_bottom: Option<Scalar>,
     diameter_top: Option<Scalar>,
@@ -334,6 +336,7 @@ impl Object {
             file: self.properties.file(),
             relative: self.properties.way(),
             size: self.dimension.map(Vec3::from),
+            file_bytes: (self.properties.size).map(|millions| (millions * 1e6).round() as u64),
             primitive,
             is_hole: self.is_hole,
             mended: self.repair.unwrap_or_default().fill_holes,

@@ -43,8 +43,9 @@ For a `.lyt` the object's `properties.absolute` and `properties.relative` are th
 model's file on the machine that saved it, with that machine's separators; `relative` counts from
 the scene, and holds a whole path where the model lay on another drive. A `:` that is not a drive's
 is macOS's for a `/` in a name. `center` is the middle of
-its bounding box in the file's own coordinates, which the mesh is moved by, and `dimension` the size
-of the box before scale. `repair.fillHoles` says that Lychee closed the holes of the surface when it
+its bounding box in the file's own coordinates, which the mesh is moved by, `dimension` the size
+of the box before scale, and `properties.size` the length of the file in millions of bytes. The tips
+of trunks lay within 0.2 mm of the model as printed on all 67 models tried. `repair.fillHoles` says that Lychee closed the holes of the surface when it
 read it. Objects with one `properties.hash` are copies of one model.
 
 An object whose `type` is not `file` was made by Lychee, and a `.lyt` holds neither a mesh nor a file
@@ -155,7 +156,7 @@ mesh out. Such a scene is refused, not read.
 | braces | left out; the bracing of each group is on where the scene had any, at their commonest width |
 | a support standing on another object | its contact, as above |
 | sizes of supports | a support group for each distinct set, named `Lychee N` |
-| a model a `.lyt` names | read from `relative`, else from beside the scene; one whose size is not `dimension` or that most supports miss is passed over |
+| a model a `.lyt` names | read from `relative`, else from beside the scene; one whose size is not `dimension`, that contacts miss or, on no supports, that is not as long as `size` says is passed over |
 | solids Lychee made | built again from their numbers where there is no mesh; a text or a merged model is refused |
 | a model that is a hole | taken out of the outside of the models it stands in, on its plate; one all within it is left out, and a scene with one that cannot be cut is refused |
 | cavity | kept as stored; hollowed again to a wall of `outer` where a `.lyt` keeps none |

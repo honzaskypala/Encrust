@@ -1,4 +1,5 @@
-use core_geometry::{Vec3, signed_volume};
+use core_geometry::{Vec3, cuboid, signed_volume};
+use core_mesh_io::{ExportPart, MeshFormat, mesh_bytes};
 use core_supports::{Profiles, SupportTree, standing_on};
 use scene_lychee::End;
 
@@ -372,7 +373,7 @@ fn a_mesh_with_seams_is_stitched_as_it_is_read() {
         size: None,
         ..made_box()
     };
-    let mesh = bodies::from_file(&model, &|_| Some(bytes.clone())).expect("a box");
+    let mesh = bodies::from_file(&[&model], &|_| Some(bytes.clone())).expect("a box");
 
     let body = Body::sound(&mesh);
 
@@ -596,6 +597,88 @@ fn props_inside_the_cavity_do_not_speak_against_the_file() {
     model.supports.extend([prop; 3]);
     let models = [model];
     assert!(bodies(&mut scene, &models, &|_| Some(cube.clone())).is_ok());
+}
+
+/// The first model of the fixture, whose file is 10 mm across, on trunks that touch it `at`, named as an STL.
+fn touched(at: &[Vec3]) -> Model {
+    let file = std::fs::File::open(SCENE.replace("cube.lys", "named.lyt")).expect("the fixture");
+    let mut model = Scene::open(file).expect("opens").models()[0].clone();
+    let trunk = model.supports[0];
+    let on = |at: &Vec3| scene_lychee::Support {
+        upper: End::Model {
+            at: *at,
+            normal: Vec3::NEG_Z,
+            head_mm: 1.0,
+        },
+        ..trunk
+    };
+    model.supports = at.iter().map(on).collect();
+    (model.file, model.relative) = (Some("model.stl".into()), None);
+    model
+}
+
+/// A step as large as the cube of the fixture, high towards `-x` or, mirrored, towards `+x`.
+fn step(mirrored: bool) -> Vec<u8> {
+    let left = if mirrored { 0.0 } else { -5.0 };
+    let mut step = cuboid(Vec3::splat(-5.0), Vec3::new(5.0, 5.0, 0.0));
+    let (from, to) = (Vec3::new(left, -5.0, 0.0), Vec3::new(left + 5.0, 5.0, 5.0));
+    step.append(&cuboid(from, to));
+    stl(&step)
+}
+
+fn stl(mesh: &Mesh) -> Vec<u8> {
+    let part = ExportPart::bare("model", mesh);
+    mesh_bytes(MeshFormat::Stl, &[part]).expect("it is written")
+}
+
+#[test]
+fn a_file_mirrored_since_is_another_model_though_most_contacts_lie_on_its_flat_side() {
+    let floor = [-3.0, 0.0, 3.0].map(|x| Vec3::new(x, 0.0, -5.0));
+    let top = [-4.0, -2.0].map(|x| Vec3::new(x, 0.0, 5.0));
+    let mut model = touched(&[&floor[..], &top[..]].concat());
+    model.file_bytes = Some(step(false).len() as u64);
+    let read = |file: Vec<u8>| bodies::from_file(&[&model], &|_| Some(file.clone()));
+    assert!(read(step(false)).is_ok());
+    assert_eq!(step(true).len(), step(false).len());
+    let mirrored = read(step(true));
+    assert!(matches!(mirrored, Err(ProjectError::OtherModel { .. })));
+}
+
+#[test]
+fn a_contact_in_ten_may_miss_the_very_file_and_none_one_saved_again() {
+    let floor = (0..9).map(|x| Vec3::new(x as f32 - 4.0, 0.0, -5.0));
+    let mut model = touched(&floor.chain([Vec3::Z * 9.0]).collect::<Vec<_>>());
+    let long = step(false).len() as u64;
+    let mut read = |said: u64| {
+        model.file_bytes = Some(said);
+        bodies::from_file(&[&model], &|_| Some(step(false))).is_ok()
+    };
+    assert_eq!([long, long + 1].map(&mut read), [true, false]);
+}
+
+#[test]
+fn a_model_on_no_supports_is_told_by_the_length_of_its_file() {
+    let read = |said: Option<u64>| {
+        let mut model = touched(&[]);
+        model.file_bytes = said;
+        bodies::from_file(&[&model], &|_| Some(step(false))).is_ok()
+    };
+    let long = step(false).len() as u64;
+    assert_eq!(
+        [Some(long), Some(long + 1), None].map(read),
+        [true, false, true]
+    );
+}
+
+#[test]
+fn a_model_modelled_in_metres_is_held_against_its_size_as_printed() {
+    let mut model = touched(&[]);
+    (model.size, model.scale) = (Some(Vec3::splat(0.01)), Vec3::splat(1000.0));
+    let read = |across: f32| {
+        let file = stl(&cuboid(Vec3::ZERO, Vec3::splat(across)));
+        bodies::from_file(&[&model], &|_| Some(file.clone())).is_ok()
+    };
+    assert!(read(0.01) && !read(0.02), "20 mm as printed is not 10 mm");
 }
 
 #[test]

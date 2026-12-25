@@ -22,6 +22,8 @@ pub struct Model {
     pub relative: Option<String>,
     /// The size of the bounding box of its mesh before scale and rotation, mm.
     pub size: Option<Vec3>,
+    /// How long that file was, where the scene says.
+    pub file_bytes: Option<u64>,
     /// The solid it is where Lychee made it, which a scene without meshes keeps no more of.
     pub primitive: Option<Primitive>,
     /// Whether it is taken out of the models it stands in, and not printed itself.
