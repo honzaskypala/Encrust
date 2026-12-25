@@ -485,7 +485,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0296](0296-the-sl1-fade-is-the-bottom-block-and-the-ramp.md) | State the `.sl1` fade as the bottom block and the ramp together | Accepted |
 | [0297](0297-the-pws-is-read-by-its-own-layer-codec.md) | Read the `.pws` with its own layer codec, named by the extension | Accepted |
 | [0298](0298-the-encrypted-ctb-is-read-and-written-in-a-crate-of-its-own.md) | Read and write the encrypted `.ctb` in a crate of its own | Accepted |
-| [0521](0521-a-lychee-scene-opens-as-a-project.md) | Open a Lychee scene as a project, through a reader of its own | Accepted |
+| [0522](0522-a-lychee-scene-opens-as-a-project.md) | Open a Lychee scene as a project, through a reader of its own | Accepted |
 | [0299](0299-a-plate-says-what-it-lacks-and-an-empty-list-offers-zones.md) | Say at the stage's foot what a plate lacks, and offer the first machine and resin as zones | Accepted |
 | [0300](0300-the-window-speaks-the-users-language-through-fluent-catalogues.md) | Write the window in the user's language through Fluent catalogues, the system's first by default | Accepted |
 | [0120](0120-a-resin-is-tuned-per-printer.md) | A printer's resins are its own presets, edited in place | Accepted; amended by 0268 |
@@ -607,6 +607,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0483](0483-a-piece-keeps-what-it-is-apart-from-its-name.md) | Keep what a piece is apart from its model's name | Proposed |
 | [0519](0519-a-setting-has-one-range-and-a-point-one-model.md) | A setting has one range, and a point names a place on its model | Accepted |
 | [0520](0520-a-profile-file-is-read-as-strictly-as-a-flag.md) | A profile file is read as strictly as a flag | Accepted |
+| [0521](0521-import-stitches-seams.md) | Import stitches seams | Accepted |
 
 ### Replaced outright
 

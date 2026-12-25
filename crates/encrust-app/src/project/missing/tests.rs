@@ -64,6 +64,25 @@ fn a_scene_given_up_says_what_it_lacks() {
     assert!(window.doc.scene.is_empty());
 }
 
+/// A dialog asked for under another is never shown, and its scene would wait for ever.
+#[test]
+fn a_scene_asks_once_the_dialog_already_open_is_answered() {
+    let mut parts = Parts::of(Doc::default(), Tool::Supports);
+    let mut window = parts.window();
+    open(&mut window, &alone());
+    finish_reading(&mut window);
+    crate::dialogs::show(|| None, |_, _| {});
+
+    ask(&mut window);
+
+    let waiting = window.doc.project.missing.as_ref().expect("it still waits");
+    assert!(!waiting.asked, "nothing was shown to answer");
+    #[cfg(target_os = "macos")]
+    crate::dialogs::run_waiting();
+    crate::dialogs::take(&mut window, &egui::Context::default());
+    assert!(!crate::dialogs::is_open(), "it asks on the next frame");
+}
+
 #[test]
 fn another_model_is_taken_from_the_folder_of_the_one_found() {
     let found = [Found {

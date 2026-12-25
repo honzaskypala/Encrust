@@ -358,6 +358,27 @@ fn a_model_named_by_its_file_is_read_mended_and_hollowed() {
 }
 
 #[test]
+fn a_mesh_with_seams_is_stitched_as_it_is_read() {
+    let file = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../encrust-cli/tests/fixtures/seamed-box.stl"
+    );
+    let bytes = std::fs::read(file).expect("the fixture reads");
+    let model = Model {
+        file: Some("seamed-box.stl".into()),
+        relative: None,
+        size: None,
+        ..made_box()
+    };
+    let mesh = bodies::from_file(&model, &|_| Some(bytes.clone())).expect("a box");
+
+    let body = Body::sound(&mesh);
+
+    assert_eq!(body.summary.seams_stitched, 4);
+    assert!(body.summary.diagnostics.is_sound());
+}
+
+#[test]
 fn a_mini_support_runs_straight_between_its_ends() {
     let mut scene = Scene::open(std::fs::File::open(SCENE).expect("it is there")).expect("opens");
     let mut model = scene.models()[0].clone();

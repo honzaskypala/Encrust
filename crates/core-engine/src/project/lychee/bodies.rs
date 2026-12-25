@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use core_geometry::{
     Bvh, DEFAULT_WELD_TOLERANCE, Mat3, MendMethod, MendSettings, Mesh, Transform, Vec3, diagnose,
-    mend, orient_outward, placed_aabb, remove_duplicate_faces, signed_volume, weld,
+    mend, placed_aabb, settle, signed_volume, weld,
 };
 use core_mesh_io::{ModelFile, loader_for_extension};
 use core_volume::{
@@ -70,7 +70,7 @@ const HELD_MM: f32 = 0.5;
 
 /// The model's own file: where the scene says it lay, or else beside the scene. One that is
 /// another model is passed over for the next.
-fn from_file(model: &Model, beside: Beside<'_>) -> Result<Mesh, ProjectError> {
+pub(super) fn from_file(model: &Model, beside: Beside<'_>) -> Result<Mesh, ProjectError> {
     let name = (model.file.as_deref()).ok_or_else(|| ProjectError::ModelNotKept {
         model: model.name.clone(),
     })?;
@@ -176,7 +176,7 @@ impl Body {
     /// `mesh` readied as an imported model is, its holes closed too where it is to be `mended`.
     fn of(mesh: &Mesh, mended: bool, cavity: Option<Mesh>) -> Self {
         let mut welded = weld(mesh, DEFAULT_WELD_TOLERANCE);
-        let doubled = remove_duplicate_faces(&mut welded.mesh);
+        let settled = settle(&mut welded.mesh, false);
         if mended {
             mend(
                 &mut welded.mesh,
@@ -184,11 +184,11 @@ impl Body {
                 MendSettings::default(),
             );
         }
-        let orientation = orient_outward(&mut welded.mesh);
         let summary = Summary {
             vertices_merged: welded.vertices_merged,
-            faces_removed: doubled.len(),
-            orientation,
+            faces_removed: welded.faces_removed() + settled.doubled.len(),
+            seams_stitched: settled.stitched.edges_split,
+            orientation: settled.orientation,
             diagnostics: diagnose(&welded.mesh),
         };
         Self {

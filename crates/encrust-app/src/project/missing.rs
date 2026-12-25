@@ -83,6 +83,10 @@ pub(super) fn hold_back(
 /// Asks once where the file of a model is, in the system's own dialog.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn ask(window: &mut Window) {
+    // A second dialog is never shown, so its answer would never come.
+    if crate::dialogs::is_open() {
+        return;
+    }
     let Some(missing) = &mut window.doc.project.missing else {
         return;
     };
