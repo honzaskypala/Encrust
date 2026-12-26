@@ -2879,16 +2879,16 @@ repair-removed-supports =
         [one] removed { $count } support
        *[other] removed { $count } supports
     }
-# Supports shaped by hand that the mended surface stood in the way of.
+# Supports shaped by hand that the mended surface stood in the way of, or took the footing of.
 repair-regrew-supports =
     { $count ->
         [one] regrew { $count } support edited by hand
        *[other] regrew { $count } supports edited by hand
     }
-# The same with no support removed, said where some edited by hand were regrown.
+# After several models were repaired together, none losing a support but some regrowing one:
+# $mended of the $total came out sound.
 repair-several = Repaired { $mended } of { $total } models
-# After several models were repaired together: $mended of the $total came out sound, and $count
-# supports were removed from them in all.
+# The same where $count supports were removed from the models in all.
 repair-several-removed-supports =
     { $count ->
         [one] Repaired { $mended } of { $total } models, removed { $count } support

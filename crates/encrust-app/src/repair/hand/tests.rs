@@ -104,9 +104,7 @@ fn a_shell_dropped_takes_its_supports_and_leaves_the_others() {
     let mut scene = Scene::default();
     let mut mesh = cuboid(Vec3::ZERO, Vec3::splat(10.0));
     let small = cuboid(Vec3::new(20.0, 0.0, 0.0), Vec3::new(22.0, 2.0, 2.0));
-    let first = mesh.vertices.len() as u32;
-    mesh.vertices.extend(&small.vertices);
-    (mesh.faces).extend(small.faces.iter().map(|face| face.map(|at| at + first)));
+    mesh.append(&small);
     let id = insert(&mut scene, mesh);
     let object = scene.get_mut(id).expect("there");
     for x in [5.0, 21.0] {

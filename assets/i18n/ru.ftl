@@ -2910,7 +2910,7 @@ repair-and-regrew-supports =
         [few] { $said }; заново выращено { $count } поддержки, изменённые вручную
        *[many] { $said }; заново выращено { $count } поддержек, изменённых вручную
     }
-repair-may-remove-supports = Удалит поддержки без поверхности.
+repair-may-remove-supports = Починка удалит поддержки, оставшиеся без поверхности.
 repair-wrapped = обёрнуто одной поверхностью
 repair-not-wrapped = не обёрнуто: оболочки не объединяются точно
 

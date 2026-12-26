@@ -530,9 +530,9 @@ fn a_run_cancelled_halfway_tells_of_the_supports_already_removed() {
     repairs.start(&scene, supported, RepairState::default());
     settle(&mut repairs, &mut scene);
     // As the run stands with its first repair landed and its second still going.
-    let removed = repairs.supports;
+    let removed = repairs.tally.supports;
     repairs.start(&scene, bare, RepairState::default());
-    repairs.supports = removed;
+    repairs.tally.supports = removed;
 
     let mut status = Status::default();
     repairs.cancel(&mut status);
@@ -570,20 +570,6 @@ fn a_support_shaped_by_hand_that_was_regrown_is_told_of() {
         and_supports("Dropped 1 shell of Bust".to_owned(), supports),
         "Dropped 1 shell of Bust; 1 support was removed; 2 supports edited by hand were regrown"
     );
-
-    let run = Repairs {
-        started: 2,
-        mended: 2,
-        supports: Resurfaced {
-            removed: 0,
-            regrown: 1,
-        },
-        ..Repairs::default()
-    };
-    assert_eq!(
-        run.summed_up().text(),
-        "Repaired 2 of 2 models; 1 support edited by hand was regrown"
-    );
 }
 
 #[test]
@@ -593,12 +579,12 @@ fn repairs_started_together_are_one_run_and_the_next_starts_afresh() {
     let mut repairs = Repairs::default();
     repairs.start(&scene, one, RepairState::default());
     repairs.start(&scene, other, RepairState::default());
-    assert_eq!(repairs.started, 2);
+    assert_eq!(repairs.tally.started, 2);
     settle(&mut repairs, &mut scene);
 
     repairs.start(&scene, one, RepairState::default());
     assert_eq!(
-        repairs.started, 1,
+        repairs.tally.started, 1,
         "a run begun with none going counts from one"
     );
 }

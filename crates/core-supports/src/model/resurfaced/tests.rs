@@ -8,9 +8,7 @@ fn high() -> Mesh {
 }
 
 fn with(mut mesh: Mesh, other: &Mesh) -> Mesh {
-    let first = mesh.vertices.len() as u32;
-    mesh.vertices.extend(&other.vertices);
-    (mesh.faces).extend(other.faces.iter().map(|face| face.map(|at| at + first)));
+    mesh.append(other);
     mesh
 }
 
@@ -82,6 +80,21 @@ fn a_frozen_support_the_new_surface_runs_through_grows_again() {
     assert_eq!((done.removed, done.regrown), (0, 1));
     assert!(supports.frozen().is_empty());
     assert_eq!(supports.points().len(), 1);
+}
+
+#[test]
+fn a_frozen_support_whose_footing_is_gone_grows_again() {
+    // Wide enough that the support stands on it and not on the plate beside.
+    let slab = cuboid(Vec3::new(-30.0, -30.0, 0.0), Vec3::new(40.0, 40.0, 2.0));
+    let both = with(high(), &slab);
+    let mut supports = standing(&both, &[UNDER], true, Transform::default());
+    assert!(
+        supports.frozen()[0].landing().on_model,
+        "it stands on the slab"
+    );
+    let done = carried(&mut supports, &both, &high(), Transform::default());
+    assert_eq!((done.removed, done.regrown), (0, 1));
+    assert!(supports.frozen().is_empty());
 }
 
 #[test]

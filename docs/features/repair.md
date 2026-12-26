@@ -19,7 +19,9 @@ Part of [what Encrust can do](../features.md).
   finding crossings, joining the shells. The tool row's
   Repair button carries a dot while a model on the plate is broken.
 - Keep the supports through a repair, a bridge or a dropped shell: those whose surface is still
-  there stay, those that lose it go, and the message says how many. Undo brings them back.
+  there stay, those that lose it go, and those shaped by hand that the new surface runs into
+  or that lose their footing grow again. A note beside the button says so before the press, the
+  message after it says how many. Undo brings them back.
 - Click a finding to mark it on the models while the Repair tool is open: the rims of the
   holes as lines, faces without area, drawn twice or crossing others as patches. The
   camera flies to the first place and frames it face on from outside the model, round any

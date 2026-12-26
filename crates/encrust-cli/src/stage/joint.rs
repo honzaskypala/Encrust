@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use core_document::{Applied, Report};
-use core_edit::ObjectId;
+use core_edit::{Edit, ObjectId};
 use core_geometry::Vec3;
 use core_joint::{Fit, Refusal};
 use core_supports::Resurfaced;
@@ -152,14 +152,30 @@ impl CutReports {
         }
     }
 
-    /// [`Self::note`] of an edit of `object`, with what a repair or a mend did to its supports.
-    pub(crate) fn note_edit(&mut self, object: Option<ObjectId>, applied: &Applied) {
+    /// [`Self::note`] of `edit` on `object`, with what it did to the supports there.
+    pub(crate) fn note_edit(
+        &mut self,
+        (edit, object): (&Edit, Option<ObjectId>),
+        applied: &Applied,
+    ) {
         self.note(applied);
-        if let (Some(object), Report::Repaired { supports, .. } | Report::Mended(_, supports)) =
-            (object, &applied.report)
-        {
-            self.note_supports(object, *supports);
+        let Some(object) = object else {
+            return;
+        };
+        match (&applied.report, edit) {
+            (Report::Repaired { supports, .. } | Report::Mended(_, supports), _) => {
+                self.note_supports(object, *supports);
+            }
+            (Report::Supported { .. }, Edit::Supports { anew: true, .. }) => {
+                self.supports_replaced(object);
+            }
+            _ => {}
         }
+    }
+
+    /// Whether a repair or a mend took or regrew supports of `object` that nothing replaced since.
+    pub(crate) fn is_resurfaced(&self, object: ObjectId) -> bool {
+        (self.resurfaced.get(&object)).is_some_and(|done| *done != Resurfaced::default())
     }
 
     /// Notes what a repair or a mend did to the supports of `object`.

@@ -121,10 +121,11 @@ profile it was built to as your catalogue saves it now, the numbers changed on i
 as the window's **Update to the saved profile** does (ADR 0468). `--supports` and
 `--support-profile` stand the objects they shape anew on the profile named, in place of the
 supports saved, as on a model; an object
-left out keeps the supports it had. A repair or a mend keeps the
-supports whose surface is still there and says in a warning, and as `supports_removed` on the model,
-how many it removed, and as `supports_regrown` how many shaped by hand it grew again (ADR 0525). An edit that leaves a model bare — a cut, a label — is said in a
-warning and as `supports_dropped` on it:
+left out keeps the supports it had. A repair or a mend keeps the supports whose surface is still
+there and says in a warning, and as `supports_removed` on the model, how many it removed, and as
+`supports_regrown` how many shaped by hand it grew again (ADR 0529); supports stood anew after it
+leave nothing to say. An edit that leaves a model bare — a cut, a label — is said in a warning and
+as `supports_dropped` on it:
 
 ```sh
 encrust slice plate.encrust --update-profiles -o plate.goo

@@ -2,16 +2,15 @@
 
 use std::sync::Arc;
 
-use core_supports::{Placed, Profiles, Resurfaced};
-use core_volume::{DrainHole, HoleKind};
+use core_document::carry_supports;
+use core_supports::{Placed, Resurfaced};
 use printer_profiles::SupportProfile;
 
 use super::{SceneObject, Shaped};
 
 impl SceneObject {
-    /// Replaces the model's geometry by itself mended, as [`Self::reshape`] does but for the
-    /// supports whose surface is still there, built to `table`, and the holes in their raft
-    /// (ADR 0525). One left bare comes down by the raft it stood over.
+    /// [`Self::reshape`] into the model mended, keeping the supports, built to `table`, whose
+    /// surface is still there (ADR 0529). One left bare comes down by the raft it stood over.
     pub fn mend(&mut self, shaped: Shaped, table: &[SupportProfile]) -> Resurfaced {
         let raft_lift_mm = self.supports.raft_lift_mm();
         if self.supports.is_empty() {
@@ -23,35 +22,25 @@ impl SceneObject {
         self.keep_support_surface();
         let (mesh, bvh) = self.support_surface();
         let (mesh, bvh) = (Arc::clone(mesh), Arc::clone(bvh));
-        let mut supports = std::mem::take(&mut self.supports);
-        let raft_holes: Vec<DrainHole> = (self.hollow.drains().iter())
-            .filter(|hole| hole.kind == HoleKind::Support)
-            .copied()
-            .collect();
+        let supports = std::mem::take(&mut self.supports);
+        let drains = self.hollow.drains().to_vec();
         let marked = self.made_on.is_of(&supports);
         self.reshape(shaped);
         self.forget_stale_support_surface();
-        let done = supports.resurfaced(
+        let surfaces = (
             &Placed::new(&mesh, &bvh, self.transform),
             &Placed::new(&self.mesh, &self.bvh, self.transform),
-            Profiles::new(table),
         );
-        for blocking in [false, true] {
-            supports.clear_paint(blocking);
+        let carried = carry_supports(supports, surfaces, table, &drains);
+        self.transform.translation.z -= carried.lower_by_mm;
+        for hole in carried.raft_holes {
+            self.hollow.add_hole(hole);
         }
-        if supports.is_empty() {
-            supports.set_raft_lift_mm(0.0);
-            self.transform.translation.z -= raft_lift_mm;
-        } else {
-            for hole in raft_holes {
-                self.hollow.add_hole(hole);
-            }
-            if marked {
-                self.made_on.stays_with(&supports);
-            }
+        self.supports = carried.supports;
+        if marked && !self.supports.is_empty() {
+            self.made_on.stays_with(&self.supports);
         }
-        self.supports = supports;
-        done
+        carried.done
     }
 }
 

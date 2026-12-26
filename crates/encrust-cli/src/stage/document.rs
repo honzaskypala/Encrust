@@ -441,6 +441,7 @@ impl Staging {
             &mut self.oriented,
         );
         self.cuts.give(&mut parts);
+        recount_supports(&mut parts, (&on, &part_at), &models, &self.cuts);
         say_turned(&mut parts, &self.turned);
         let owners = stood(
             &mut parts,
@@ -512,6 +513,30 @@ fn parts_of(
         part_entries.push(entry);
     }
     (parts, part_entries, part_at)
+}
+
+/// Counts again the supports of each of `parts` a repair or a mend took some from since they
+/// were grown; its report is of the ones standing then.
+fn recount_supports(
+    parts: &mut [Part],
+    (on, part_at): (&[&ObjectState], &HashMap<usize, usize>),
+    models: &[Model],
+    cuts: &CutReports,
+) {
+    for (&index, &at) in part_at {
+        let (object, model) = (on[index], &models[index]);
+        let part = &mut parts[at];
+        if !cuts.is_resurfaced(object.id) {
+            continue;
+        }
+        let (contacts, standing) = crate::project::saved_contacts(object);
+        if contacts.is_empty() {
+            part.supports = None;
+        } else if let Some(report) = &mut part.supports {
+            (report.contacts, report.standing, report.trees) = (contacts, standing, standing);
+            report.faces = model.supports.iter().map(|mesh| mesh.faces.len()).sum();
+        }
+    }
 }
 
 /// Tells each of `parts` the turn it was given to fit the plate, where nothing stood it

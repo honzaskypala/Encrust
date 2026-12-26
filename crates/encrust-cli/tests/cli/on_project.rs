@@ -162,11 +162,44 @@ fn a_shell_dropped_from_a_saved_plate_takes_its_own_supports_alone() {
         assert!(stderr(&output).contains("lost"), "{}", stderr(&output));
     }
 
-    let anew = [text(&project), "--drop-shells", "2", "--supports", "medium"];
-    let output = run(&dir, "estimate", &anew);
-    let report = succeeded(&output);
-    assert!(report["models"][0]["supports_removed"].is_null());
-    assert!(!stderr(&output).contains("lost"), "{}", stderr(&output));
+    let grown = [
+        text(&model),
+        "--supports",
+        "medium",
+        "--lift",
+        "5",
+        "--edits",
+    ];
+    let report = succeeded(&run(
+        &dir,
+        "estimate",
+        &[&grown[..], &[text(&edits)]].concat(),
+    ));
+    let removed = report["models"][0]["supports_removed"].as_u64();
+    assert_eq!(
+        contacts(&report)[0].as_u64(),
+        had.as_u64()
+            .zip(removed)
+            .map(|(had, removed)| had - removed),
+        "supports the flags grew are counted after the edits"
+    );
+
+    let then_anew = output_file("on-project-drop-shell-anew.json");
+    let supports = r#"{"edit": "supports", "object": 1, "profile": "medium", "anew": true}"#;
+    let mend = mend.trim_end_matches(']');
+    std::fs::write(&then_anew, format!("{mend}, {supports}]")).expect("writable");
+    for anew in [
+        &["--drop-shells", "2", "--supports", "medium"][..],
+        &["--edits", text(&then_anew)],
+    ] {
+        let output = run(&dir, "estimate", &[&[text(&project)], anew].concat());
+        let report = succeeded(&output);
+        assert!(
+            report["models"][0]["supports_removed"].is_null(),
+            "{anew:?}"
+        );
+        assert!(!stderr(&output).contains("lost"), "{}", stderr(&output));
+    }
 }
 
 #[test]

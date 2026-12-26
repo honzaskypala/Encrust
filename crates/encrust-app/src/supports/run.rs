@@ -219,7 +219,7 @@ impl SupportTool {
 
     /// Lets go of every part picked and of the carry under way: a frozen tree taken away
     /// renumbers the ones after it, which they name.
-    pub fn let_go(&mut self, scene: &mut Scene) {
+    fn let_go(&mut self, scene: &mut Scene) {
         self.picked.clear();
         let carried = self.carry.take().map(|carry| carry.before);
         for (id, _) in carried.unwrap_or_default() {

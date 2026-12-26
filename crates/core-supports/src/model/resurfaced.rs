@@ -27,7 +27,7 @@ impl std::ops::AddAssign for Resurfaced {
 
 impl ModelSupports {
     /// Carries the supports from the surface `was` to the mended `now`, placed alike: those whose
-    /// surface is still there stay, and what was grown grows again against `now` (ADR 0525).
+    /// surface is still there stay, and what was grown grows again against `now` (ADR 0529).
     pub fn resurfaced(
         &mut self,
         was: &Placed,

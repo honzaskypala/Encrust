@@ -79,9 +79,7 @@ fn two_shells(under: &[Vec3]) -> Document {
     let mut document = Document::from_project(cube());
     let mut mesh = source_of(&document, CUBE);
     let small = cuboid(Vec3::new(40.0, 0.0, 0.0), Vec3::new(42.0, 2.0, 2.0));
-    let first = mesh.vertices.len() as u32;
-    mesh.vertices.extend(&small.vertices);
-    (mesh.faces).extend(small.faces.iter().map(|face| face.map(|at| at + first)));
+    mesh.append(&small);
     document.reshape(CUBE, mesh);
     let points: Vec<SupportPoint> = under.iter().copied().map(SupportPoint::new).collect();
     let made_on = supports_key(&points, &[]).map(|supports| SupportsMadeOn {
@@ -135,6 +133,22 @@ fn an_object_whose_every_support_a_mend_removed_comes_down_by_its_raft() {
     small_dropped(&mut document);
     let (state, _) = document.object(CUBE).expect("the cube");
     assert!(state.supports.points.is_empty());
+    assert_eq!(state.supports.raft_lift_mm, 0.0);
+    assert_eq!(height(&document), before - 2.0);
+}
+
+#[test]
+fn an_object_a_hole_left_bare_on_its_raft_comes_down_by_it_when_mended() {
+    let mut document = two_shells(&[Vec3::new(41.0, 1.0, 0.0)]);
+    let height = |document: &Document| {
+        let (state, _) = document.object(CUBE).expect("the cube");
+        state.transform.translation.z
+    };
+    let before = height(&document);
+    // A hole drilled through the one tip takes it away and leaves the raft's lift.
+    document.set_drilled_supports(CUBE, (Vec::new(), Vec::new()));
+    small_dropped(&mut document);
+    let (state, _) = document.object(CUBE).expect("the cube");
     assert_eq!(state.supports.raft_lift_mm, 0.0);
     assert_eq!(height(&document), before - 2.0);
 }

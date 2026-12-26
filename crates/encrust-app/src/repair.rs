@@ -24,10 +24,12 @@ mod found;
 mod hand;
 mod pending;
 mod shells;
+mod tally;
 
 pub use found::{Finding, Found};
 pub use hand::{Hand, HandEdit};
 pub use shells::{ShellRow, Shells};
+pub use tally::Tally;
 
 /// The Repair tool: what it is set to, and the mode its card is in.
 #[derive(Debug, Default)]
@@ -100,11 +102,7 @@ pub struct Repairs {
     /// Each with the model it took, so that a mesh replaced since is not mended over.
     jobs: Vec<(RepairJob, Taken)>,
     /// The repairs started since none was going, finished ones included.
-    started: usize,
-    /// What those did to the supports of their models, for the last to tell of them all.
-    supports: Resurfaced,
-    /// How many of those left their model sound.
-    mended: usize,
+    tally: Tally,
     kept: Vec<ObjectId>,
     /// Where the Repair tool's findings lie on the models.
     pub found: Found,
@@ -144,11 +142,9 @@ impl Repairs {
             return;
         };
         if self.jobs.is_empty() {
-            self.started = 0;
-            self.supports = Resurfaced::default();
-            self.mended = 0;
+            self.tally = Tally::default();
         }
-        self.started += 1;
+        self.tally.started += 1;
         self.jobs.push((job, taken));
     }
 
@@ -166,8 +162,8 @@ impl Repairs {
             .filter_map(|(job, _)| job.counted())
             .map(|counted| counted.share)
             .sum();
-        let finished = self.started.saturating_sub(self.jobs.len());
-        let share = (finished as f32 + going) / self.started.max(1) as f32;
+        let finished = self.tally.started.saturating_sub(self.jobs.len());
+        let share = (finished as f32 + going) / self.tally.started.max(1) as f32;
         Some(Counted {
             share: share.min(1.0),
             step,
@@ -180,7 +176,7 @@ impl Repairs {
     pub fn cancel(&mut self, status: &mut Status) {
         if !self.jobs.is_empty() {
             self.jobs.clear();
-            *status = Status::Info(and_supports(tr!("repair-cancelled"), self.supports));
+            *status = Status::Info(and_supports(tr!("repair-cancelled"), self.tally.supports));
         }
     }
 
@@ -209,39 +205,16 @@ impl Repairs {
             let id = taken.id;
             let (said, became) = land(scene, supports, taken, outcome);
             *status = said;
-            self.supports += became;
-            let sound = scene.get(id).map(|object| object.summary.is_sound());
-            self.mended += usize::from(sound == Some(true) && !status.is_error());
+            let sound = self.tally.count(scene, id, (status, became));
             // A repair that could not mend it is not offered again; the button still is.
             if sound == Some(false) {
                 self.keep_as_it_is(id);
             }
         }
-        let several = self.jobs.is_empty() && self.started > 1;
-        if finished && several && self.supports != Resurfaced::default() {
-            *status = self.summed_up();
+        if finished && self.jobs.is_empty() {
+            *status = self.tally.told(std::mem::take(status));
         }
         self.is_busy() || working
-    }
-
-    /// What a run over several models did, an error unless it mended them all.
-    fn summed_up(&self) -> Status {
-        let (mended, total) = (self.mended, self.started);
-        let said = match self.supports.removed {
-            0 => tr!("repair-several", mended = mended, total = total),
-            count => tr!(
-                "repair-several-removed-supports",
-                mended = mended,
-                total = total,
-                count = count
-            ),
-        };
-        let said = and_regrew(said, self.supports.regrown);
-        if self.mended < self.started {
-            Status::Error(said)
-        } else {
-            Status::Info(said)
-        }
     }
 }
 

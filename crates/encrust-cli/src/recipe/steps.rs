@@ -250,6 +250,9 @@ fn noted(
             searched,
         } => drained(piece, staging, (holes, trapped, searched), (ctx, did))?,
         report @ Report::Supported { .. } => {
+            if matches!(edit, Edit::Supports { anew: true, .. }) {
+                staging.cuts.supports_replaced(piece.id);
+            }
             if let Some(grown) = SupportsGrown::of(report) {
                 supported(piece, staging, edit, grown, talk);
             }
