@@ -56,6 +56,20 @@ pub fn estimate(
     quick: bool,
     watch: &Watch,
 ) -> Result<Estimate> {
+    warn_of(&staged.stood_in);
+    let mut estimate = kept_or_measured(staged, raster, quick, watch)?;
+    // After the kept check, which another plate on the same machine may answer from.
+    estimate.slice.cautions.append(&mut staged.stood_in);
+    Ok(estimate)
+}
+
+/// The check a server kept of `staged` as it stands, else one measured now.
+fn kept_or_measured(
+    staged: &mut Staged,
+    raster: &crate::args::RasterArgs,
+    quick: bool,
+    watch: &Watch,
+) -> Result<Estimate> {
     let bin = quick.then_some(QUICK_CHECK_BIN);
     let kept = watch.steps.as_ref().zip(staged.fingerprint.clone());
     if let Some((steps, fingerprint)) = kept {

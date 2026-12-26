@@ -545,6 +545,26 @@ fn the_standard_machine_stands_in_only_for_a_printer_the_plate_does_not_name() {
 }
 
 #[test]
+fn a_printer_and_resin_the_user_has_not_are_told_where_the_standard_machine_stands_in() {
+    let path = project_on("standard-machine-missing", "no-such-printer");
+    let mut project = core_engine::project::load(&path).expect("it was just saved");
+    project.manifest.plates[0].resin = Some("no-such-resin".to_owned());
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+    let cautions_of = |project: &Path| {
+        let args = [project.to_str().unwrap(), "--standard-machine", "--json"];
+        let output = estimate(&args);
+        assert!(output.status.success(), "{}", stderr(&output));
+        json(&output)["slicing"]["cautions"].to_string()
+    };
+
+    let told = cautions_of(&path);
+    assert!(told.contains("no-such-printer"), "{told}");
+    assert!(told.contains("no-such-resin"), "{told}");
+    let unnamed = cautions_of(&project_fixture());
+    assert!(!unnamed.contains("not among yours"), "{unnamed}");
+}
+
+#[test]
 fn several_projects_refuse_one_printer_for_the_run() {
     let saturn = project_on("by-machine-refused", "elegoo-saturn-4-ultra");
     let out = output_file("by-machine-refused.goo");

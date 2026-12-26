@@ -21,7 +21,7 @@ use core_format::ExposurePlan;
 use core_volume::Cancel;
 use printer_profiles::{MaterialProfile, PrinterProfile, STANDARD_PRINTER};
 
-use crate::args::JobArgs;
+use crate::args::{JobArgs, ProfileArgs};
 use crate::exit::Stop;
 use crate::meeting;
 use crate::pipeline::{Watch, cutting_of, overrides_of, raster_window, warn_if_grey_ignored};
@@ -282,6 +282,7 @@ pub(crate) fn stage(
         hanging_passes: built.hanging_passes,
         drainage,
         saved: None,
+        stood_in: stood_in(manifest, plate, &job.profile)?,
     })
 }
 
@@ -432,11 +433,34 @@ fn had<T>(
     read: impl FnOnce(&str, &str) -> Result<T>,
 ) -> Option<T> {
     let id = named?;
-    let why =
-        format!("{id} of plate {number} is not among yours, so the plate is shaped without it");
+    let why = format!("{id} of plate {number} is not among yours, so the run goes on without it");
     read(id, &why)
         .map_err(|error| tracing::warn!("{error}"))
         .ok()
+}
+
+/// The printer and the resin `plate` names that the user has not, each as a caution that
+/// `--standard-machine` checked the plate on the standard one.
+fn stood_in(manifest: &Manifest, plate: u32, flags: &ProfileArgs) -> Result<Vec<String>> {
+    if !flags.standard_machine {
+        return Ok(Vec::new());
+    }
+    let catalogue = catalogue()?;
+    let (printer, resin) = manifest.machine_of(plate);
+    let printer = printer.filter(|id| catalogue.printer(id).is_err());
+    let resin = resin.filter(|id| catalogue.resin(id).is_err());
+    let number = plate + 1;
+    let printer = printer.map(|id| {
+        format!(
+            "the printer {id} of plate {number} is not among yours: checked on the standard printer"
+        )
+    });
+    let resin = resin.map(|id| {
+        format!(
+            "the resin {id} of plate {number} is not among yours: checked on stock resin numbers"
+        )
+    });
+    Ok(printer.into_iter().chain(resin).collect())
 }
 
 /// Whether `machine` stands in for a printer nobody named, which holds nothing back.
