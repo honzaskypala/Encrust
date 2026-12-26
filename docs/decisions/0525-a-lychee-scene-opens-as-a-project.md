@@ -1,4 +1,4 @@
-# 0522. Open a Lychee scene as a project, through a reader of its own
+# 0525. Open a Lychee scene as a project, through a reader of its own
 
 - **Status:** Accepted
 - **Date:** 2026-12-22

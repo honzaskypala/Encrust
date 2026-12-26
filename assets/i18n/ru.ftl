@@ -1339,6 +1339,16 @@ app-menu-hide = Скрыть Encrust
 app-menu-hide-others = Скрыть остальные
 app-menu-show-all = Показать все
 app-menu-quit = Выйти из Encrust
+app-menu-full-screen = Перейти в полноэкранный режим
+app-menu-window = Окно
+app-menu-minimise = Убрать в Dock
+app-menu-zoom = Изменить масштаб
+app-menu-bring-all-to-front = Все окна — на передний план
+app-menu-help = Справка
+# Opens the list of what Encrust can do, a page in the browser.
+app-menu-encrust-help = Справка Encrust
+# Opens the sheet named by report-title.
+app-menu-report = Сообщить о проблеме…
 
 ## panels/title_bar.rs
 
@@ -2864,6 +2874,25 @@ repair-turned-faces =
         [few] развёрнуто { $count } грани
        *[many] развёрнуто { $count } граней
     }
+repair-removed-supports =
+    { $count ->
+        [one] удалена { $count } поддержка
+        [few] удалено { $count } поддержки
+       *[many] удалено { $count } поддержек
+    }
+repair-several-removed-supports =
+    { $count ->
+        [one] Починено моделей: { $mended } из { $total }; удалена { $count } поддержка
+        [few] Починено моделей: { $mended } из { $total }; удалено { $count } поддержки
+       *[many] Починено моделей: { $mended } из { $total }; удалено { $count } поддержек
+    }
+repair-and-removed-supports =
+    { $count ->
+        [one] { $said }; удалена { $count } поддержка
+        [few] { $said }; удалено { $count } поддержки
+       *[many] { $said }; удалено { $count } поддержек
+    }
+repair-removes-supports = Починка удалит и поддержки.
 repair-wrapped = обёрнуто одной поверхностью
 repair-not-wrapped = не обёрнуто: оболочки не объединяются точно
 

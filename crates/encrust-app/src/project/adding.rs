@@ -1,5 +1,5 @@
 //! Scenes of another program joining the models in hand. They are read one after another, so one
-//! that fails or is given up takes none of the others with it (ADR 0522).
+//! that fails or is given up takes none of the others with it (ADR 0525).
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -137,7 +137,7 @@ fn stand_beside(
     };
     if plate == front {
         scene.select_many(&joined);
-        frame_view(scene, &window.doc.plate, &mut window.view.camera);
+        frame_view(scene, &window.doc.plate, window.view);
     } else {
         scene.select_many(&picked);
     }

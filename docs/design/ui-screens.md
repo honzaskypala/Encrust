@@ -38,14 +38,14 @@ stripe or a border of its own.
 
 ## Top bar
 
-Left to right: on macOS 72 for the system's buttons, File, Edit, View as quiet text
+Left to right: on macOS 72 for the system's buttons, elsewhere File, Edit, View as quiet text
 buttons; the chip in the middle of the window, staying there as rings come and go, moved only where the ends leave no room; left of it the printer ring (while a printer prints; idle ones are reached from the plate card) and the agents' ring (while an agent has a model in hand); at the right
 the Beta pill, Find (as wide as its word and `⌘K` at its right), the key sheet and the gear as 30
 squares.
 
-On macOS the system's menu under the app's name is AppKit's own, not drawn here (ADR 0444):
-About Encrust · Settings…, Check for Updates… · Services ▸ · Hide Encrust, Hide Others, Show
-All · Quit Encrust.
+On macOS the menus stand in the system's menu bar (ADR 0522), the items below but for: *Encrust*, About Encrust · Settings…, Check for Updates… · Services ▸ · Hide Encrust, Hide Others, Show All · Quit Encrust;
+*View* ends with Enter Full Screen; *Window*, Minimize, Zoom · Bring All to Front, and what AppKit adds; *Help*, Encrust Help (the feature pages) · Keyboard shortcuts · Report a problem….
+Why an item is off is its tooltip, the text at the right of a file or a test print a badge (from macOS 14); under a sheet all but About, Check for Updates, Quit and the system's own rows are off.
 
 A menu of the bar is a `menu_row` list 264 wide on `raised` ringed in `line`, the open title
 on `hover`. Rows 28, glyph column 18, keys right in `text_low`; a hairline between groups; a
@@ -60,7 +60,7 @@ downloads this version's extension for the system, checks its signature and open
 line saying so, ADR 0455), Settings · Quit (not in a browser).
 Edit: Undo, Redo · Select all, Deselect, Duplicate (why when off), Remove, Move to plate ▸
 (the plate in hand ticked) · Arrange plate (why when off), Auto-orient plate, Prepare for print (why when off) · Find. View:
-Frame view · CAMERA Perspective or Orthographic, the one in force ticked · SHOW All plates side
+Frame view, Home view · CAMERA Perspective or Orthographic, the one in force ticked · SHOW All plates side
 by side, Plate grid, See through models, Show as printed, Depth of field when shown as printed, ticked when on ·
 Keyboard shortcuts.
 
@@ -278,7 +278,7 @@ track. With no stack it reads *No layers*.
   Waiting, it is a notice instead: the pause glyph in `accent_soft` or the warning glyph in
   `danger`, *Step 3:* and why, *Continue*, or *Retry* after a failed step, as its action and
   End as its close.
-  No printer or no resin is a `danger` notice with the reason on a small line under it; a file waiting to be shared is one in `ok` with *Share* and, a glyph beside it, *Download* ([web-build.md](web-build.md), Sharing).
+  Where a broken model stands on supports, its notice says on the small line that *Repair* also removes them, as do the row's popup and, in their tooltips, its menu and the Repair tool's button. No printer or no resin is a `danger` notice with the reason on a small line under it; a file waiting to be shared is one in `ok` with *Share* and, a glyph beside it, *Download* ([web-build.md](web-build.md), Sharing).
   A plate a run left unsaved, while the plate is empty, is a `warn` notice with the recent
   glyph: *The last run ended without saving*, its project and *copied 10 min ago*
   on the small line, *Restore* as its action; the close discards it at a second press, the

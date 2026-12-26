@@ -1319,6 +1319,16 @@ app-menu-hide = Hide Encrust
 app-menu-hide-others = Hide Others
 app-menu-show-all = Show All
 app-menu-quit = Quit Encrust
+app-menu-full-screen = Enter Full Screen
+app-menu-window = Window
+app-menu-minimise = Minimize
+app-menu-zoom = Zoom
+app-menu-bring-all-to-front = Bring All to Front
+app-menu-help = Help
+# Opens the list of what Encrust can do, a page in the browser.
+app-menu-encrust-help = Encrust Help
+# Opens the sheet named by report-title.
+app-menu-report = Report a problem…
 
 ## panels/title_bar.rs
 
@@ -2858,6 +2868,26 @@ repair-turned-faces =
         [one] turned { $count } face
        *[other] turned { $count } faces
     }
+repair-removed-supports =
+    { $count ->
+        [one] removed { $count } support
+       *[other] removed { $count } supports
+    }
+# After several models were repaired together: $mended of the $total came out sound, and $count
+# supports were removed from them in all.
+repair-several-removed-supports =
+    { $count ->
+        [one] Repaired { $mended } of { $total } models, removed { $count } support
+       *[other] Repaired { $mended } of { $total } models, removed { $count } supports
+    }
+# $said is what was done or why it was not, as "Dropped 1 shell of Bust" or "Repair cancelled".
+repair-and-removed-supports =
+    { $count ->
+        [one] { $said }; { $count } support was removed
+       *[other] { $said }; { $count } supports were removed
+    }
+# Said beside a Repair button before it is pressed.
+repair-removes-supports = Repair also removes the supports.
 repair-wrapped = wrapped in one surface
 repair-not-wrapped = not wrapped, as the shells do not union exactly
 
@@ -2986,6 +3016,7 @@ cube-front = Front
 cube-back = Back
 cube-right = Right
 cube-left = Left
+# The button under the cube, and the action in the View menu, the key sheet and Find.
 cube-home = Home view
 
 ## panels/mask_pane.rs

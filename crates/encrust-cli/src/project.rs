@@ -22,6 +22,7 @@ use core_volume::Cancel;
 use printer_profiles::{MaterialProfile, PrinterProfile, STANDARD_PRINTER};
 
 use crate::args::JobArgs;
+use crate::exit::Stop;
 use crate::meeting;
 use crate::pipeline::{Watch, cutting_of, overrides_of, raster_window, warn_if_grey_ignored};
 use crate::profiles::{Chosen, OnPrinter, catalogue, tuned_on};
@@ -38,12 +39,12 @@ pub use by_machine::every_plate;
 /// wrote to `path` where the file is still as written, else the file as read.
 pub(crate) fn opened(path: &Path, job: &JobArgs, watch: &Watch) -> Result<(Project, Seed)> {
     let Some(steps) = &watch.steps else {
-        return Ok((open_on_plate(path, job)?.0, None));
+        return Ok((open_on_plate(path, job, watch.stop)?.0, None));
     };
     if let Some((key, document)) = steps.written(path) {
         return Ok((document.into_project(), Some((Arc::clone(steps), key))));
     }
-    let (project, stood_on) = open_on_plate(path, job)?;
+    let (project, stood_on) = open_on_plate(path, job, watch.stop)?;
     let seed = (read_key(steps, path).ok()).map(|file| {
         let key = Key::of(&[b"project"]).with(file);
         // The same file stands elsewhere on another printer's plate.
@@ -63,8 +64,8 @@ fn read_key(steps: &Steps, path: &Path) -> std::io::Result<Key> {
 
 /// [`open`]s a project to stage, standing one laid out about the middle of its plate on the
 /// printer the flags name; answers with the size of its plate then.
-fn open_on_plate(path: &Path, job: &JobArgs) -> Result<(Project, Option<[f32; 2]>)> {
-    let mut project = open(path)?;
+fn open_on_plate(path: &Path, job: &JobArgs, stop: &Stop) -> Result<(Project, Option<[f32; 2]>)> {
+    let mut project = open_until(path, stop)?;
     if !project.from_middle {
         return Ok((project, None));
     }
@@ -113,12 +114,23 @@ pub fn open(path: &Path) -> Result<Project> {
     Ok(project)
 }
 
+/// The same for a run `stop` may end, which goes no further with what it read.
+fn open_until(path: &Path, stop: &Stop) -> Result<Project> {
+    let project = open(path)?;
+    stop.check()?;
+    Ok(project)
+}
+
 /// The plate each of `paths` was left on, laid on one in the order given, the first's settings
 /// kept; spread, where `arrange`d, over the printer its flags or the first project name.
-pub fn laid_together(paths: &[PathBuf], job: &JobArgs, arrange: bool) -> Result<Project> {
+pub fn laid_together(
+    paths: &[PathBuf],
+    (job, arrange): (&JobArgs, bool),
+    stop: &Stop,
+) -> Result<Project> {
     let opened = paths
         .iter()
-        .map(|path| open(path))
+        .map(|path| open_until(path, stop))
         .collect::<Result<Vec<_>>>()?;
     laid_of(opened, (job, arrange))
 }
