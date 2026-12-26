@@ -21,9 +21,15 @@ Part of [what Encrust can do](../features.md).
   pick them together with the scene. Its cavities are hollowed as it opens, which can take several
   seconds; a notice shows it and can cancel it. On macOS the installed app is also offered for a
   scene in Finder, under Open With.
-- Drop several Lychee scenes at once, or add one with **Add model**: their models join those you
-  have, on free room of the plate, and nothing is closed. A scene's second plate comes as a new
-  plate. Giving up one scene leaves the others to open. Only **Open project** puts a scene in
+- Open a **Chitubox project** (`.chitubox`, `.ctp`) you saved or were given: every model where it
+  stood from the middle of the plate, on your own printer's plate, and its supports, which you can
+  edit as any others. Chitubox's braces are replaced by Encrust's own. It opens as an unsaved
+  project, so Save asks for a name and the file is never written over. A plate full of supports can
+  take several seconds to open; a notice shows it and can cancel it. On macOS the installed app is
+  also offered for one in Finder, under Open With.
+- Drop several of these scenes and projects at once, or add one with **Add model**: their models join
+  those you have, on free room of the plate, and nothing is closed. A Lychee scene's second plate
+  comes as a new plate. Giving up one leaves the others to open. Only **Open project** puts one in
   place of your work.
 - **Double-click an `.encrust` project** to open it in Encrust: after the macOS app, the Windows
   installer or Store copy, or the `.deb` is installed. On macOS an open window takes the project,
@@ -57,6 +63,9 @@ Part of [what Encrust can do](../features.md).
   changed since, or that holds a text or a model merged or cut in Lychee. A 2D hollowing and a cavity
   changed by hand in a `.lyt` are not taken over, and supports standing on another model are grown
   again. Scenes older than Lychee 4.1 are untested.
+- Take the printer, the resin or a protection case round a raft from a Chitubox project. Models of a
+  second platform open beside the plate (**Arrange** moves them on), and what was hollowed, drilled or
+  turned in Chitubox cannot be undone here: the file keeps the result.
 - Open a project saved by version 3 or older of the project format.
 - Open a project saved by Encrust 0.11 or later in Encrust 0.10 or earlier.
 

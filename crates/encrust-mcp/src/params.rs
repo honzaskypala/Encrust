@@ -148,7 +148,8 @@ pub struct Model {
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct Start {
     /// Absolute path of an STL, OBJ or 3MF file on this computer, or of a project (`.encrust`)
-    /// the window saved or a Lychee scene (`.lys`, `.lyt`), checked and written as it was saved.
+    /// the window saved, a Lychee scene (`.lys`, `.lyt`) or a Chitubox project (`.chitubox`, `.ctp`),
+    /// checked and written as it was saved.
     pub model: PathBuf,
     /// The printer the user named: an id `list_profiles` lists, or a printer TOML's path.
     /// Absent, with the resin, the job runs on the standard printer and stock resin, and

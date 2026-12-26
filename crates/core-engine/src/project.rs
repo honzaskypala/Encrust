@@ -3,6 +3,7 @@
 
 mod blob;
 mod cavity;
+mod chitubox;
 mod cut_state;
 mod defaults;
 mod drilled;
@@ -49,16 +50,18 @@ use serde::{Deserialize, Serialize};
 pub const EXTENSION: &str = "encrust";
 
 /// Every extension that opens as a project; all but the first are read and never written.
-pub const OPENS: [&str; 3] = [
+pub const OPENS: [&str; 5] = [
     EXTENSION,
     scene_lychee::EXTENSIONS[0],
     scene_lychee::EXTENSIONS[1],
+    scene_chitubox::EXTENSIONS[0],
+    scene_chitubox::EXTENSIONS[1],
 ];
 
 /// The bytes of a file by its way from the one being read, `../bust.stl`; `None` where none lies there.
 pub type Beside<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
 
-/// How much of a file tells a Lychee scene from a project.
+/// How much of a file tells a scene of another slicer from a project.
 const HEAD_BYTES: u64 = 32;
 
 const MANIFEST: &str = "project.json";
@@ -154,7 +157,7 @@ pub enum ProjectError {
     // The caller names the file it was asked for, so a second name here only says it twice.
     #[error(transparent)]
     Write(std::io::Error),
-    #[error("this is not an Encrust project: {0}")]
+    #[error("this is neither an Encrust project nor a scene of Lychee or Chitubox: {0}")]
     NotAProject(String),
     #[error(
         "this project is of format {found}, older than any this build reads: open the models it was built from and build the plate again"
@@ -174,7 +177,7 @@ pub enum ProjectError {
         written_by: String,
     },
     #[error(
-        "{} is a Lychee scene, which is only read: save the project under another name",
+        "{} is a scene of another slicer, which is only read: save the project under another name",
         path.display()
     )]
     SceneOnDisk { path: std::path::PathBuf },
@@ -184,6 +187,8 @@ pub enum ProjectError {
     BadMesh { name: String },
     #[error(transparent)]
     Lychee(#[from] scene_lychee::LycheeError),
+    #[error(transparent)]
+    Chitubox(#[from] scene_chitubox::ChituboxError),
     #[error(
         "the scene keeps no mesh of {model}, and its file is neither at {file} from the scene nor beside it"
     )]
@@ -630,8 +635,8 @@ fn write_until<W: Write + Seek>(
     Ok(())
 }
 
-/// Writes the project to `path`, replacing whatever was there once it is whole on disk, but
-/// never a project of a newer format, whose contents this build would lose, nor a Lychee scene.
+/// Writes the project to `path`, replacing whatever was there once it is whole on disk, but never a
+/// project of a newer format, whose contents this build would lose, nor a scene of another slicer.
 pub fn save(path: &Path, project: &Project) -> Result<(), ProjectError> {
     save_until(path, project, Cancel::never())
 }
@@ -644,8 +649,8 @@ pub fn save_until(path: &Path, project: &Project, cancel: Cancel<'_>) -> Result<
             written_by,
         });
     }
-    let on_disk = std::fs::File::open(path).and_then(|mut file| holds_a_scene(&mut file));
-    if on_disk.unwrap_or(false) {
+    let on_disk = std::fs::File::open(path).and_then(|mut file| head_of(&mut file));
+    if on_disk.is_ok_and(|head| scene_lychee::is_scene(&head) || scene_chitubox::is_scene(&head)) {
         return Err(ProjectError::SceneOnDisk {
             path: path.to_owned(),
         });
@@ -661,16 +666,16 @@ pub fn save_until(path: &Path, project: &Project, cancel: Cancel<'_>) -> Result<
     file.keep().map_err(ProjectError::Write)
 }
 
-/// Whether `source` holds a Lychee scene; it is read from its start and left there.
-fn holds_a_scene(source: &mut (impl Read + Seek)) -> std::io::Result<bool> {
+/// The start of `source`, by which a scene of another slicer is told; it is left at its start.
+fn head_of(source: &mut (impl Read + Seek)) -> std::io::Result<Vec<u8>> {
     let mut head = Vec::new();
     source.by_ref().take(HEAD_BYTES).read_to_end(&mut head)?;
     source.rewind()?;
-    Ok(scene_lychee::is_scene(&head))
+    Ok(head)
 }
 
-/// Reads a project back from `source`, or takes a Lychee scene as one. A file of a format this
-/// build cannot read is refused whole: as far as the manifest parses would drop what it does not have.
+/// Reads a project back from `source`, or takes a scene of another slicer as one. A file of a format
+/// this build cannot read is refused whole: as far as the manifest parses would drop what it does not have.
 pub fn read_from<R: Read + Seek>(source: R) -> Result<Project, ProjectError> {
     read_with(source, &|_| None)
 }
@@ -680,8 +685,12 @@ pub fn read_with<R: Read + Seek>(
     mut source: R,
     beside: Beside<'_>,
 ) -> Result<Project, ProjectError> {
-    if holds_a_scene(&mut source)? {
+    let head = head_of(&mut source)?;
+    if scene_lychee::is_scene(&head) {
         return lychee::read(source, beside);
+    }
+    if scene_chitubox::is_scene(&head) {
+        return chitubox::read(source);
     }
     let mut zip = zip::ZipArchive::new(source)
         .map_err(|error| ProjectError::NotAProject(error.to_string()))?;
@@ -735,7 +744,7 @@ pub fn load(path: &Path) -> Result<Project, ProjectError> {
 /// The files on disk [`load`] may read beside the one at `path`: a scene can only name its models.
 pub fn files_beside(path: &Path) -> Result<Vec<PathBuf>, ProjectError> {
     let mut file = std::fs::File::open(path)?;
-    if !holds_a_scene(&mut file)? {
+    if !scene_lychee::is_scene(&head_of(&mut file)?) {
         return Ok(Vec::new());
     }
     let directory = path.parent().unwrap_or(Path::new("."));

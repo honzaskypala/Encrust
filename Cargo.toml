@@ -39,6 +39,7 @@ core-samples = { path = "crates/core-samples" }
 core-thumbnail = { path = "crates/core-thumbnail" }
 core-analysis = { path = "crates/core-analysis" }
 printer-profiles = { path = "crates/printer-profiles" }
+scene-chitubox = { path = "crates/scene-chitubox" }
 scene-lychee = { path = "crates/scene-lychee" }
 format-goo = { path = "crates/format-goo" }
 format-chitu = { path = "crates/format-chitu" }

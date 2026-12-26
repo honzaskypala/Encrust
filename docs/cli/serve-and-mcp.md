@@ -82,7 +82,8 @@ tool_timeout_sec = 1800
 resin — ids or TOML paths — and answers with the job and its first revision checked; it
 runs under `--prepare` when `prepare: true`, so every step no tool sets is the autopilot's,
 and stages the model as its file stands when `prepare: false`; the client must choose.
-A project (`.encrust`) or a Lychee scene (`.lys`, `.lyt`) starts as it was saved, with neither `--prepare` nor `--center`, and is
+A project (`.encrust`), a Lychee scene (`.lys`, `.lyt`) or a Chitubox project (`.chitubox`, `.ctp`)
+starts as it was saved, with neither `--prepare` nor `--center`, and is
 set against no autopilot; the tools shape its objects as the command line's flags do one.
 `set_machine` moves a job to another printer and resin, and the next revision is checked
 there. `set_shape`, `set_hollow`, `set_drains` and `set_supports` take `objects`, ids of the

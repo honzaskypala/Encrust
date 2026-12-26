@@ -72,6 +72,7 @@ that bind it are in `.claude/rules/architecture.md`.
 | `core-geometry` | Geometry every crate shares: `Mesh`, `Aabb`, `Transform`, `Bvh` and its queries, `Region`, `Adjacency`, `FastMap`/`FastSet`; repair (`weld`, `diagnose`, `orient_outward`, `fill_holes`, `mend`), cuts and splits, `surface_path`, `convex_hull`, and the primitives tests build from (`cuboid`, `ball`, `cylinder`, …). Its `lib.rs` re-exports are the catalogue |
 | `core-mesh-io` | Model files read: `MeshLoader` over a path or a `ModelFile` into `Loaded`, by `StlLoader`, `ObjLoader` and `ThreeMfLoader`, with their textures, and `decode_picture`; and written: `write_mesh`, `write_mesh_until`, `mesh_bytes` of `ExportPart`s as a 3MF or an STL by `MeshFormat` (ADR 0484) |
 | `scene-lychee` | Lychee Slicer scenes read into plain data, knowing nothing of how Encrust prints: `Scene` with its `Model`s, `Plate`s, meshes and cavities, a `Support` by its two `End`s, `is_scene`, `LycheeError`; `core-engine` makes a project of them (ADR 0525) |
+| `scene-chitubox` | Chitubox projects read into plain data, knowing nothing of how Encrust prints: a `Model` with its mesh and place, the `Supports` under it as `Part`s by `PartKind`, `is_scene`, `ChituboxError`; `core-engine` makes a project of them (ADR 0526) |
 | `core-slicer` | A mesh cut into layers: `SliceSettings`, `LayerPlan` and `adaptive_plan`, `SliceEngine`/`PlaneSliceEngine` into `Sliced` `Layer`s of `Contour`s, `Windows` sampling a layer, `offset_contours` |
 | `core-raster` | Contours into pixels: `Rasterizer`/`ScanlineRasterizer` into `LayerRuns` and `LayerMask`, `RasterSettings`, the anti-aliased `Grey`, `downsample`, and `rings_of`, a mask traced back into rings |
 | `core-analysis` | What a layer cures and what it risks: `cure` into `Cured` `Piece`s, `pull_n`, `Measured` with its `Risk`s — islands, levers, peels, suction cups, thin pieces — `holds_for_lever` and `TipLoads`, what each tip carries on the spring its tree makes (ADR 0163, 0281, 0455) |
@@ -143,7 +144,7 @@ agent-link ──> core-edit, directories, serde, serde_json
 
 core-engine ──> core-pipeline, core-plate, core-analysis, core-format, core-geometry,
                core-joint, core-mesh-io, core-raster, core-slicer, core-supports, core-thumbnail,
-               core-volume, printer-profiles, scene-lychee, rayon, meshoptimizer-rs,
+               core-volume, printer-profiles, scene-lychee, scene-chitubox, rayon, meshoptimizer-rs,
                serde, serde_json, zip, jiff
 core-document ──> core-edit, core-engine, core-geometry, core-joint, core-mesh-io, core-plate, core-segment,
                core-slicer, core-supports, core-text, core-volume, printer-profiles, rayon, thiserror
@@ -176,6 +177,7 @@ core-plate ──> core-analysis, core-geometry, core-slicer, rayon
 core-slicer ──> core-geometry, i_overlay
 core-mesh-io ──> core-geometry, zip
 scene-lychee ──> core-geometry, rmp-serde, serde, serde_json, thiserror
+scene-chitubox ──> core-geometry, thiserror
 printer-profiles ──> (nothing in this workspace)
 core-geometry ──> (nothing in this workspace; rayon)
 ```
@@ -218,14 +220,12 @@ path or in a page its bytes, and depending on nothing in the workspace — not e
 - `core-joint` joins a cut's halves with exact booleans, so it sits on `core-csg`, which
   `core-geometry` under it cannot reach; `core-engine` takes it only for the `Joints` a
   project writes down (ADR 0306).
-- `core-text` reads a font and nothing else, so the parser stays out of `core-geometry`,
-  which every crate takes; the window joins a label to its model through `core-volume`
-  (ADR 0305).
+- `core-text` reads a font and nothing else, so the parser stays out of `core-geometry`, which
+  every crate takes; the window joins a label to its model through `core-volume` (ADR 0305).
 - `core-supports` sits above `core-slicer` and `core-raster` because it reads a `Sliced`
   stack onto the rasteriser's grid (ADR 0029, 0032), and reaches sideways only to the
   `printer-profiles` leaf (ADR 0027). The workspace has no polygon boolean dependency.
-- `core-analysis` reads the stack as runs, not contours, so what it measures is what
-  cures (ADR 0163).
+- `core-analysis` reads the stack as runs, not contours, so what it measures is what cures (ADR 0163).
 - `core-plate` reads the slicer because the peel force it scores is a cross-section, not
   a normal (ADR 0087), and `core-analysis` for the law that section pulls by and the limits
   it is held to, so the search scores what the proof measures (ADR 0281). It packs footprints as bitmaps of its own rather than taking on a

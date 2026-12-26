@@ -1,10 +1,14 @@
+use std::sync::Arc;
+
 use core_geometry::Aabb;
 
 use super::*;
 use crate::app::open_by_what_it_is;
 use crate::panels::fixtures::Parts;
 use crate::project::missing;
-use crate::project::tests::{finish_reading, lychee_scene, plate_of_one_box, saved};
+use crate::project::tests::{
+    chitubox_scene, finish_reading, lychee_scene, plate_of_one_box, saved,
+};
 use crate::state::Doc;
 use crate::workspace::Tool;
 
@@ -73,6 +77,25 @@ fn a_scene_given_up_leaves_the_others_to_open() {
     finish_reading(&mut window);
 
     assert_eq!(window.doc.scene.objects().len(), 3, "the box and two cubes");
+    assert!(
+        window.machine.status.is_error(),
+        "the scene opened after it does not hide what was left out"
+    );
+}
+
+#[test]
+fn a_scene_that_will_not_read_leaves_the_others_to_open() {
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+    let broken = Handed::bytes("no.chitubox", Arc::from(&b"no scene"[..]));
+    for file in [lychee_scene(), broken, chitubox_scene()] {
+        open_by_what_it_is(&mut window, file);
+    }
+
+    finish_reading(&mut window);
+
+    let standing = window.doc.scene.objects().len();
+    assert_eq!(standing, 4, "the box, one cube and two");
     assert!(
         window.machine.status.is_error(),
         "the scene opened after it does not hide what was left out"

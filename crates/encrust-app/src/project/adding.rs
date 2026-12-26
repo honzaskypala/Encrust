@@ -1,5 +1,5 @@
 //! Scenes of another program joining the models in hand. They are read one after another, so one
-//! that fails or is given up takes none of the others with it (ADR 0525).
+//! that fails or is given up takes none of the others with it (ADR 0525, 0526).
 
 use std::collections::{BTreeMap, VecDeque};
 

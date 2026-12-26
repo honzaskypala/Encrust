@@ -225,10 +225,10 @@ pub const PICTURES: [&str; 5] = ["png", "jpg", "jpeg", "bmp", "tga"];
 
 /// The project file, which is the one thing the window writes and reads back whole, and the
 /// scenes of another slicer that open as one.
-pub const PROJECTS: [&str; 3] = core_engine::project::OPENS;
+pub const PROJECTS: [&str; 5] = core_engine::project::OPENS;
 
 /// The scenes of another slicer: they open as projects, and are looked for among models too.
-pub const SCENES: [&str; PROJECTS.len() - 1] = [PROJECTS[1], PROJECTS[2]];
+pub const SCENES: [&str; PROJECTS.len() - 1] = [PROJECTS[1], PROJECTS[2], PROJECTS[3], PROJECTS[4]];
 
 /// What a model is read from: a mesh, or a sliced file built back into one (ADR 0294).
 pub const MODELS: [&str; MESHES.len() + crate::sliced::EXTENSIONS.len()] =
@@ -475,14 +475,14 @@ mod tests {
                 "Model or project",
                 "Mesh",
                 "Sliced file",
-                "Project or Lychee scene"
+                "Project, Lychee or Chitubox file"
             ]
         );
     }
 
     #[test]
     fn a_dialog_for_a_model_offers_the_scenes_of_another_slicer() {
-        for name in ["bust.lys", "bust.LYT"] {
+        for name in ["bust.lys", "bust.LYT", "bust.chitubox", "bust.CTP"] {
             assert!(Wanted::Model.takes(Path::new(name)), "{name}");
         }
         assert!(!Wanted::Model.takes(Path::new("plate.encrust")));
@@ -518,7 +518,7 @@ mod tests {
             assert!(listed.split(',').any(|one| one == extension), "{extension}");
         }
         let listed = Wanted::Project.accept(true);
-        for extension in [".encrust", ".lyt", ".stl"] {
+        for extension in [".encrust", ".lyt", ".chitubox", ".ctp", ".stl"] {
             assert!(listed.split(',').any(|one| one == extension), "{extension}");
         }
         assert_eq!(Wanted::Model.accept(false), "");

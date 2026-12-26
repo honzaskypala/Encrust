@@ -20,8 +20,8 @@ pub use runs::PREVIOUS;
 pub use shape::{Cut, Mend, Modelling, Relief};
 pub use slicing::Slicing;
 
-/// What the command line opens as a project: the window's own, and a Lychee scene.
-const PROJECTS: [&str; 3] = ["encrust", "lys", "lyt"];
+/// What the command line opens as a project: the window's own, Lychee scenes and Chitubox projects.
+const PROJECTS: [&str; 5] = ["encrust", "lys", "lyt", "chitubox", "ctp"];
 
 /// The preparation of one model for one printer and resin.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -228,7 +228,7 @@ impl Recipe {
         })
     }
 
-    /// Whether the model is a project the window saved or a Lychee scene, whose models, poses and
+    /// Whether the model is a project the window, Lychee or Chitubox saved, whose models, poses and
     /// supports stand as saved: the command line refuses every flag that would shape them.
     pub fn is_project(&self) -> bool {
         self.model.extension().is_some_and(|extension| {

@@ -325,6 +325,74 @@ fn a_lychee_scene_takes_its_resin_from_the_printer_named_alone() {
     assert!(output.status.success(), "{}", stderr(&output));
 }
 
+/// The fixture is a 10 mm cube on two supports beside a tile of 10 by 10 by 2 mm: 1200 mm3, and
+/// the supports over it.
+#[test]
+fn a_chitubox_project_opens_as_a_project() {
+    let scene = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../scene-chitubox/tests/fixtures/cube.chitubox");
+    let resin = test_resin();
+    let mut args = vec![
+        scene.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+    ];
+    let refused = estimate(&args);
+    assert!(
+        stderr(&refused).contains("--printer"),
+        "{}",
+        stderr(&refused)
+    );
+
+    args.extend(["--printer", "elegoo-mars-4-ultra", "--json"]);
+    let output = estimate(&args);
+    assert!(output.status.success(), "{}", stderr(&output));
+
+    let report = json(&output);
+    assert_eq!(report["models"][0]["input"].as_str(), Some("cube.stl"));
+    assert_eq!(
+        report["models"][0]["supports"]["contacts"].as_u64(),
+        Some(2)
+    );
+    let resin = (report["print"]["resin_mm3"].as_f64()).expect("it was cut");
+    assert!((1200.0..1400.0).contains(&resin), "resin {resin}");
+}
+
+#[test]
+fn a_model_of_a_chitubox_project_turned_or_sized_stands_as_high_as_it_stood() {
+    let scene = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../scene-chitubox/tests/fixtures/cube.chitubox");
+    let layers = |shaped: &[&str]| {
+        let asked = [scene.to_str().unwrap(), "--standard-machine", "--json"];
+        let output = estimate(&[&asked, shaped].concat());
+        assert!(output.status.success(), "{}", stderr(&output));
+        json(&output)["print"]["layers"]
+            .as_u64()
+            .expect("it was cut")
+    };
+    // 10 mm of cube, its underside at 5 mm, in layers of 0.05 mm.
+    assert_eq!(layers(&[]), 300);
+    assert_eq!(layers(&["--rotate", "0,0,30"]), 300);
+    assert_eq!(layers(&["--scale", "2"]), 500);
+}
+
+#[test]
+fn a_chitubox_project_takes_its_resin_from_the_printer_named_alone() {
+    let dir = output_file("chitubox-resin-on-profiles");
+    let _ = std::fs::remove_dir_all(&dir);
+    resin_set_up_on(&dir, "grey", "elegoo-mars-4-ultra");
+    let scene = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../scene-chitubox/tests/fixtures/cube.chitubox");
+    let scene = scene.to_str().unwrap();
+
+    let output = encrust_with_profiles(
+        &dir,
+        &["estimate", scene, "--printer", "elegoo-mars-4-ultra"],
+    );
+
+    assert!(output.status.success(), "{}", stderr(&output));
+}
+
 /// The fixture was saved before a project named its printer by id alone (ADR 0261), and
 /// carried one with none: there is nothing here to slice it on.
 #[test]

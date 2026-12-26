@@ -111,6 +111,12 @@ mod tests {
     }
 
     #[test]
+    fn a_reader_of_another_slicers_scenes_is_encrusts_own() {
+        let crash = "panicked\n\n   0: scene_chitubox::read::parts\n   1: std::rt::lang_start";
+        assert!(trimmed_crash(crash).contains("scene_chitubox::read::parts"));
+    }
+
+    #[test]
     fn a_trait_method_of_encrust_is_its_own_frame() {
         let crash = "panicked\n\n   0: <encrust_app::app::SlicerApp as eframe::App>::update\n   \
                      1: <winit::Window as core::ops::Drop>::drop";

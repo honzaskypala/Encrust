@@ -76,6 +76,14 @@ pub(super) fn lychee_scene() -> Handed {
     )))
 }
 
+/// A Chitubox project of two cubes.
+pub(super) fn chitubox_scene() -> Handed {
+    Handed::Path(PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../scene-chitubox/tests/fixtures/cube.chitubox"
+    )))
+}
+
 /// Polls the scene being read until it ends, at most 10 s.
 pub(super) fn finish_reading(window: &mut Window) {
     for _ in 0..1000 {
@@ -111,6 +119,37 @@ fn a_lychee_scene_opens_unsaved_so_that_saving_never_writes_over_it() {
     assert!(
         cube.truncate().distance(expected.truncate()) < 1e-3,
         "{cube} is not 10 mm right of the middle, {expected}"
+    );
+    assert_eq!(window.doc.project.path, None, "Save has to ask where");
+    assert!(is_dirty(&window), "closing has to ask first");
+}
+
+#[test]
+fn a_chitubox_project_opens_unsaved_about_the_middle_of_the_plate_in_hand() {
+    let mut parts = Parts::of(Doc::default(), Tool::Supports);
+    let mut window = parts.window();
+    stand_on(&mut window, MARS);
+
+    crate::app::open_by_what_it_is(&mut window, chitubox_scene());
+    assert_eq!(
+        window.doc.project.reading().as_deref(),
+        Some("cube.chitubox"),
+        "its card names the file"
+    );
+    assert!(
+        !crate::panels::still_starting(&mut window),
+        "the start page gives way to it"
+    );
+    finish_reading(&mut window);
+
+    assert_eq!(window.doc.project.reading(), None, "the card goes");
+    let cube = &window.doc.scene.objects()[0];
+    let middle = window.doc.plate.center();
+    let expected = middle + Vec3::new(10.0, -5.0, 10.0);
+    assert!(
+        cube.transform.translation.distance(expected) < 1e-3,
+        "{} rather than {expected}",
+        cube.transform.translation
     );
     assert_eq!(window.doc.project.path, None, "Save has to ask where");
     assert!(is_dirty(&window), "closing has to ask first");
@@ -338,6 +377,33 @@ fn save_and_start_over_waits_for_the_file_to_be_written() {
     );
     finish_writing(&mut window);
     assert!(window.doc.scene.is_empty(), "started over once on disk");
+    let _ = std::fs::remove_file(path);
+}
+
+/// BUG: a write that ended under a dialog started the plate over, so the answer met an empty one.
+#[test]
+fn a_write_that_ends_under_a_file_dialog_leaves_the_plate_until_it_is_answered() {
+    let path = temporary_project("saved-under-a-dialog");
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+    let ctx = egui::Context::default();
+
+    writing::start(&mut window, path.clone(), Some(Asking::NewProject));
+    crate::dialogs::show(|| None, |_, _| {});
+    for _ in 0..1000 {
+        if path.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(path.exists(), "a one-box project writes well within 10 s");
+    for _ in 0..10 {
+        assert!(writing::poll(&ctx, &mut window), "it waits for the answer");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    assert_eq!(window.doc.scene.objects().len(), 1, "the plate stands");
+    crate::dialogs::take(&mut window, &ctx);
     let _ = std::fs::remove_file(path);
 }
 
