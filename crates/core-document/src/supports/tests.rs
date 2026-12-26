@@ -538,6 +538,15 @@ fn a_supported_cube_scaled_keeps_its_points_and_grows_its_trees_again() {
     );
 }
 
+/// `asked`, a supports edit, standing its supports in place of the ones there.
+fn stood_anew(mut asked: Edit) -> Edit {
+    if let Edit::Supports { anew, .. } = &mut asked {
+        *anew = true;
+    }
+    asked
+}
+
+/// The lifted cube on frozen trees alone, and how many.
 fn frozen_cube() -> (Document, usize) {
     let mut document = lifted_cube(5.0);
     let medium = supports(Some("medium"), Vec::new(), false);
@@ -596,10 +605,7 @@ fn supports_asked_anew_after_a_turn_keep_no_contact_from_the_old_pose() {
     for edit in [&turn, &lift] {
         apply(&mut document, edit, Cancel::never()).expect("the cube turns and lifts");
     }
-    let mut again = medium;
-    if let Edit::Supports { anew, .. } = &mut again {
-        *anew = true;
-    }
+    let again = stood_anew(medium);
     apply(&mut document, &again, Cancel::never()).expect("the turned cube is supported");
 
     let points = plate_points(&document);
@@ -626,10 +632,7 @@ fn a_catalogue_that_cannot_be_read_is_its_own_error_not_a_missing_automatic_prof
 #[test]
 fn supports_asked_anew_replace_the_frozen_trees() {
     let (mut document, _) = frozen_cube();
-    let mut again = supports(Some("medium"), Vec::new(), false);
-    if let Edit::Supports { anew, .. } = &mut again {
-        *anew = true;
-    }
+    let again = stood_anew(supports(Some("medium"), Vec::new(), false));
     apply(&mut document, &again, Cancel::never()).expect("the cube is supported anew");
 
     let (state, _) = document.object(CUBE).expect("the cube stays");

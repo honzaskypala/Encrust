@@ -265,16 +265,13 @@ impl Document {
         (groups, active): (Vec<Group>, u16),
         (points, frozen, grown): (Vec<SupportPoint>, Vec<SupportTree>, Vec<SupportTree>),
     ) {
-        let Some(index) = self.index_of(id) else {
+        if self.index_of(id).is_none() {
             return;
-        };
+        }
         let plate = &mut self.project.manifest.supports;
         plate.groups = groups;
         plate.active = active;
-        let state = &mut self.project.manifest.objects[index].supports;
-        state.points = points;
-        state.frozen = frozen;
-        state.grown = grown;
+        self.set_every_support(id, (points, frozen, grown));
     }
 
     /// Gives object `id` its support `points`, `frozen` and `grown` trees (its own space).
