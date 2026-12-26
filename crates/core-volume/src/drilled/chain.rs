@@ -1,4 +1,4 @@
-use core_geometry::{FastMap, FastSet, Mesh};
+use core_geometry::{FastMap, FastSet, Mesh, scattered};
 use rayon::prelude::*;
 
 /// Times the faces round an unclean rim are taken in before the patch is given up.
@@ -16,16 +16,13 @@ pub(super) fn rim_hash<'a>(faces: impl ParallelIterator<Item = &'a [u32; 3]>) ->
         .reduce(|| 0, u64::wrapping_add)
 }
 
-/// The edge from `from` to `to` by the `SplitMix64` finaliser, its reverse the negative.
+/// The edge from `from` to `to` scattered, its reverse the negative.
 fn hashed(from: u32, to: u32) -> u64 {
     if from == to {
         return 0;
     }
-    let mut x = (u64::from(from.min(to)) << 32 | u64::from(from.max(to)))
-        .wrapping_add(0x9E37_79B9_7F4A_7C15);
-    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    x ^= x >> 31;
+    let edge = u64::from(from.min(to)) << 32 | u64::from(from.max(to));
+    let x = scattered(edge.wrapping_add(0x9E37_79B9_7F4A_7C15));
     if from < to { x } else { x.wrapping_neg() }
 }
 

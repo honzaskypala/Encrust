@@ -414,8 +414,9 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0343](0343-a-proof-stands-supports-to-the-plan-the-window-builds-them-to.md) | A proof stands supports to the plan the window builds them to, automatic sizing included | Accepted |
 | [0088](0088-the-plate-is-packed-as-a-bitmap.md) | The plate is packed as a bitmap into the corner, and the block centred | Accepted; amended by 0256, 0488 |
 | [0256](0256-a-footprint-carries-the-supports-and-the-raft.md) | Pack a model with its supports and its raft | Accepted; amended by 0488 |
-| [0488](0488-a-model-lands-on-free-room-and-arrange-scores-its-places.md) | Land a model on free room, keep the plugs laid, and let Arrange score its places | Accepted; amended by 0490 |
+| [0488](0488-a-model-lands-on-free-room-and-arrange-scores-its-places.md) | Land a model on free room, keep the plugs laid, and let Arrange score its places | Accepted; amended by 0490, 0526 |
 | [0489](0489-every-front-end-places-models-by-one-core-call.md) | Place models by one core call from the window, the command line and the agents | Accepted |
+| [0526](0526-arrange-tries-near-orders-before-leaving-a-model-out.md) | Try near orders and every quarter turn before leaving a model out | Accepted |
 | [0490](0490-a-project-keeps-what-its-plugs-were-cut-for.md) | Keep what a model's plugs were cut for in the project, and keep them in the core | Accepted |
 | [0392](0392-models-meeting-on-the-plate.md) | Warn of models that meet on the plate, by their faces and by winding, and of supports past it | Proposed; amended by 0472, 0501, 0502 |
 | [0472](0472-bodies-meet-where-they-share-room.md) | Take two bodies to meet only where they share room | Proposed |

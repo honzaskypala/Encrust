@@ -11,8 +11,9 @@ warning and `turned_to_fit_deg` in the report; one a flag scales, rotates or ori
 and with no printer named nothing is. `--arrange` spreads them over the usable plate last, the
 standard printer's where none is named, once each stands on its supports, biggest first with
 their supports' footprint, into as small a pile as it finds, a quarter turn about the vertical
-where that packs tighter, and turns one longer than the plate by the least that fits it (ADR
-0418, 0458, 0488); one that finds no room is warned of and stands past the plate's right edge,
+where that packs tighter, other orders and turns tried before one is left out, and turns one
+longer than the plate by the least that fits it (ADR 0418, 0458, 0488, 0526);
+one that finds no room is warned of and stands past the plate's right edge,
 clear of the rest. `--rotate` and `--scale` turn and size a model about its centre of mass and
 stand it on the plate, as the window's Position panel does; `--mirror x|y|z` mirrors it where
 its middle stays, `--move X,Y,Z` moves it by that much once placed. As the window's Duplicate,
