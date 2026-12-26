@@ -54,7 +54,7 @@ fn dropping_two_faces_of_a_cube_opens_a_hole_of_four_edges() {
     );
     let found = diagnose(&mesh);
     assert_eq!(found.boundary_edges, 4);
-    assert_eq!(found.vertices, 8, "the vertices stay");
+    assert_eq!(found.vertices, 8, "each still a corner of a face left");
 }
 
 #[test]
