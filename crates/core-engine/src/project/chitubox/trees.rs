@@ -198,12 +198,19 @@ impl Builder<'_> {
         let foot = root
             .filter(|root| !root.is_contact)
             .map_or(self.feet.commonest, |root| self.feet.under(root.at));
+        let contact = hundredths(ball_mm.unwrap_or(part.radii_mm[0]) * 2.0);
+        let cone = part.radii_mm.map(|radius_mm| hundredths(radius_mm * 2.0));
         Contact {
             at,
             sizes: Sizes {
-                contact: hundredths(ball_mm.unwrap_or(part.radii_mm[0]) * 2.0),
+                contact,
                 contact_depth: hundredths(depth_mm),
                 has_ball: ball_mm.is_some(),
+                cone: if cone[0] < contact {
+                    cone
+                } else {
+                    [contact; 2]
+                },
                 pillar,
                 flare: self.feet.flared.get(&pillar).copied().unwrap_or(pillar),
                 foot,

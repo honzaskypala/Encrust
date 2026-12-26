@@ -184,6 +184,37 @@ fn a_support_is_in_a_group_of_the_sizes_it_was_drawn_with() {
     assert!(!raft.enabled, "no raft was laid");
 }
 
+/// The profile of a tip whose cone is `cone_mm` across in the middle of a ball of 0.5 mm and
+/// 0.8 mm across at its joint, 2 mm down, on a pillar of 1 mm.
+fn profile_with_cone(cone_mm: Scalar) -> SupportProfile {
+    let at = |z| Vec3::new(0.0, 0.0, z);
+    let mut cone = tip(at(-5.0), at(-6.9));
+    cone.radii_mm = [cone_mm / 2.0, 0.4];
+    let middle = cone.ends[0];
+    let half = Vec3::Z * 0.25;
+    let mut parts = vec![
+        cone,
+        part(PartKind::Ball, middle + half, middle - half, [0.25; 2]),
+    ];
+    parts.extend(pillar(at(-6.9)));
+    let body = body(cube(), 10.0, parts, None);
+    let groups = Groups::of(std::iter::once(&body.standing)).table();
+    groups[0].profile.clone()
+}
+
+#[test]
+fn a_ball_is_left_as_wide_as_its_cone_comes_out_of_it() {
+    for (cone_mm, neck_mm) in [(0.3, 0.345), (0.1, 0.182), (0.5, 0.5), (0.8, 0.5)] {
+        let profile = profile_with_cone(cone_mm);
+        assert_eq!(profile.tip.shape, ContactShape::Sphere);
+        let neck = profile.tip.neck_diameter_mm.expect("a neck");
+        assert!(
+            (neck - neck_mm).abs() < 2e-3,
+            "a cone of {cone_mm} mm has a neck of {neck} mm rather than {neck_mm}"
+        );
+    }
+}
+
 #[test]
 fn a_tip_that_says_no_depth_is_as_deep_as_it_is_drawn() {
     let at = |x, z| Vec3::new(x, 0.0, z);

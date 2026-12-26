@@ -17,6 +17,9 @@ pub(super) struct Sizes {
     pub contact_depth: u32,
     /// Whether it meets the model with a ball.
     pub has_ball: bool,
+    /// The tip's cone in the middle of its ball and at its other end; the contact's width twice
+    /// where no ball is wider than it.
+    pub cone: [u32; 2],
     pub pillar: u32,
     /// Where the pillar's flare meets the foot.
     pub flare: u32,
@@ -66,6 +69,25 @@ impl Sizes {
         profile.small_pillar.diameter_mm = profile.small_pillar.diameter_mm.min(pillar_mm);
         profile.bracing.buttress.enabled = false;
         profile
+    }
+
+    /// How wide the cone comes out of the ball: it starts in the ball's middle, thinner there.
+    fn neck_mm(&self, profile: &SupportProfile) -> Scalar {
+        let ball_mm = profile.tip.contact_diameter_mm / 2.0;
+        let [cone_mm, end_mm] = self.cone.map(|across| mm(across) / 2.0);
+        if cone_mm >= ball_mm {
+            return profile.tip.contact_diameter_mm;
+        }
+        // Where `cone_mm + widening * along` meets the ball's own circle.
+        let widening = (end_mm - cone_mm) / profile.top.length_mm;
+        let steep = widening.mul_add(widening, 1.0);
+        let root = (steep * ball_mm * ball_mm - cone_mm * cone_mm).sqrt();
+        let along_mm = (root - cone_mm * widening) / steep;
+        let neck_mm = 2.0 * widening.mul_add(along_mm, cone_mm);
+        neck_mm.clamp(
+            *ranges::CONTACT_DIAMETER.start(),
+            profile.tip.contact_diameter_mm,
+        )
     }
 }
 
@@ -120,6 +142,7 @@ impl Groups {
                 let mut profile = sizes.profile(&stock);
                 profile.name.clone_from(&name);
                 profile.top.length_mm = held(*head, ranges::TOP_LENGTH);
+                profile.tip.neck_diameter_mm = sizes.has_ball.then(|| sizes.neck_mm(&profile));
                 profile.bracing.enabled = self.brace.is_some();
                 if let Some(brace) = self.brace {
                     profile.bracing.diameter_mm =

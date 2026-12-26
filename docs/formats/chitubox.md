@@ -87,6 +87,8 @@ A body is 72 bytes, in the model's own space:
 - The presets of CHITUBOX One draw a pillar wider at its foot than at its top, as much as 1.2 to 2 mm.
 - A contact is as deep in the model as the tip says, less the radius of its ball. 740 tips in seven of
   the files say zero and are drawn 0.1 to 0.7 mm deep all the same, mostly 0.3: the mesh tells.
+- The cone of a tip starts in the middle of its ball, so it is wider where it comes out: one of 0.3 mm
+  leaves a ball of 0.5 mm 0.35 mm wide. One as wide as the ball or wider hides the ball's lower half.
 - Without feet the pillars end on the top of the raft.
 - A raft is one body, but for the "bottom connected" one: a body for each strip and each pad. Its
   underside is the lowest level of its triangles and the slab's top the next one; a lip may follow. A
