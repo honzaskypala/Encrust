@@ -31,8 +31,8 @@ pub fn flip_faces(mesh: &mut Mesh, faces: &Region) -> usize {
     turned
 }
 
-/// Drops every face `faces` marks, and returns how many went. The vertices stay, so the
-/// remaining faces keep their corners.
+/// Drops every face `faces` marks, and returns how many went. A vertex no face uses goes too,
+/// so the model's box shrinks with it; the vertices after one are renumbered.
 pub fn remove_faces(mesh: &mut Mesh, faces: &Region) -> usize {
     let before = mesh.faces.len();
     let mut at = 0;
@@ -41,7 +41,30 @@ pub fn remove_faces(mesh: &mut Mesh, faces: &Region) -> usize {
         at += 1;
         keep
     });
+    drop_unused_vertices(mesh);
     before - mesh.faces.len()
+}
+
+/// Leaves a mesh with a corner past its last vertex as it is.
+fn drop_unused_vertices(mesh: &mut Mesh) {
+    let mut used = vec![false; mesh.vertices.len()];
+    for &corner in mesh.faces.iter().flatten() {
+        match used.get_mut(corner as usize) {
+            Some(flag) => *flag = true,
+            None => return,
+        }
+    }
+    let mut renumbered = vec![0; used.len()];
+    let mut kept = 0;
+    for (from, _) in used.iter().enumerate().filter(|(_, used)| **used) {
+        mesh.vertices[kept] = mesh.vertices[from];
+        renumbered[from] = kept as u32;
+        kept += 1;
+    }
+    mesh.vertices.truncate(kept);
+    for corner in mesh.faces.iter_mut().flatten() {
+        *corner = renumbered[*corner as usize];
+    }
 }
 
 /// Lays faces between the open edges `a` and `b`, each as its two vertices in either order,
