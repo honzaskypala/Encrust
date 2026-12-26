@@ -381,8 +381,13 @@ fn support_islands_leaves_the_model_on_the_plates_raft() {
     core_engine::project::save(&saved, &project).expect("the temp dir is writable");
     run(&saved, &held, &["--support-islands"]);
     let held = core_engine::project::load(&held).expect("the run saved it");
-    assert_eq!(
-        held.manifest.objects[0].own_raft, None,
-        "it stands on the plate's"
+    let object = &held.manifest.objects[0];
+    assert_eq!(object.own_raft, None, "it stands on the plate's");
+    let raft_mm = held.manifest.supports.raft.expect("kept").thickness_mm;
+    let was_mm = project.manifest.objects[0].transform.translation.z;
+    let stood_mm = object.transform.translation.z - was_mm;
+    assert!(
+        (stood_mm - raft_mm).abs() < 1e-4,
+        "stood up by its {raft_mm} mm raft, not {stood_mm} mm"
     );
 }
