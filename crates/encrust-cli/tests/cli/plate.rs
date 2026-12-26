@@ -560,8 +560,43 @@ fn a_printer_and_resin_the_user_has_not_are_told_where_the_standard_machine_stan
     let told = cautions_of(&path);
     assert!(told.contains("no-such-printer"), "{told}");
     assert!(told.contains("no-such-resin"), "{told}");
+    let staged = estimate(&[
+        path.to_str().unwrap(),
+        "--standard-machine",
+        "--stage-only",
+        "--json",
+    ]);
+    let laid = json(&staged)["cautions"].to_string();
+    assert!(laid.contains("no-such-printer"), "{laid}");
+    let no_resin = cautions_of(&project_on("standard-machine-dry", "elegoo-mars-3-pro"));
+    assert!(no_resin.contains("names no resin"), "{no_resin}");
     let unnamed = cautions_of(&project_fixture());
     assert!(!unnamed.contains("not among yours"), "{unnamed}");
+}
+
+#[test]
+fn a_plate_shaped_on_the_standard_machine_keeps_its_models_places_and_no_printer() {
+    let mut project = core_engine::project::load(&project_fixture()).expect("a fixture");
+    project.manifest.objects[0].transform.translation.x = 300.0;
+    let (path, out) = (
+        output_file("standard-machine-far.encrust"),
+        output_file("standard-machine-shaped.encrust"),
+    );
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+    let output = estimate(&[
+        path.to_str().unwrap(),
+        "--standard-machine",
+        "--supports",
+        "medium",
+        "--project-out",
+        out.to_str().unwrap(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+
+    let shaped = core_engine::project::load(&out).expect("the plate written reads back");
+    let x = shaped.manifest.objects[0].transform.translation.x;
+    assert!((x - 300.0).abs() < 1e-3, "left at 300 mm, not {x}");
+    assert_eq!(shaped.manifest.machine_of(0), (None, None));
 }
 
 #[test]

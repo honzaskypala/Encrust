@@ -11,7 +11,7 @@ resin has one, and the layers likely to fail. `--strict` fails it on the same de
 user has named neither, as a chat client's job does: a model is centred and arranged on that
 plate, so a plate point keeps its place once the user names a machine of its size. A
 project's plate keeps the printer and resin it names where they are among yours, and
-`slicing.cautions` says which are not. `slice`,
+`slicing.cautions` (`cautions` under `--stage-only`) says which are not. `slice`,
 `batch` and `convert` refuse it, since nobody measured its exposure (ADR 0457).
 
 ```sh

@@ -282,7 +282,7 @@ pub(crate) fn stage(
         hanging_passes: built.hanging_passes,
         drainage,
         saved: None,
-        stood_in: stood_in(manifest, plate, &job.profile)?,
+        cautions: stand_in_cautions(manifest, plate, &job.profile)?,
     })
 }
 
@@ -439,28 +439,31 @@ fn had<T>(
         .ok()
 }
 
-/// The printer and the resin `plate` names that the user has not, each as a caution that
-/// `--standard-machine` checked the plate on the standard one.
-fn stood_in(manifest: &Manifest, plate: u32, flags: &ProfileArgs) -> Result<Vec<String>> {
+/// Where `--standard-machine` checked `plate` on less than it names: a printer or a resin the
+/// user has not, or no resin beside a printer.
+fn stand_in_cautions(manifest: &Manifest, plate: u32, flags: &ProfileArgs) -> Result<Vec<String>> {
     if !flags.standard_machine {
         return Ok(Vec::new());
     }
     let catalogue = catalogue()?;
-    let (printer, resin) = manifest.machine_of(plate);
-    let printer = printer.filter(|id| catalogue.printer(id).is_err());
-    let resin = resin.filter(|id| catalogue.resin(id).is_err());
     let number = plate + 1;
-    let printer = printer.map(|id| {
-        format!(
+    let (printer, resin) = manifest.machine_of(plate);
+    let mut cautions = Vec::new();
+    if let Some(id) = printer.filter(|id| catalogue.printer(id).is_err()) {
+        cautions.push(format!(
             "the printer {id} of plate {number} is not among yours: checked on the standard printer"
-        )
-    });
-    let resin = resin.map(|id| {
-        format!(
+        ));
+    }
+    match resin {
+        Some(id) if catalogue.resin(id).is_err() => cautions.push(format!(
             "the resin {id} of plate {number} is not among yours: checked on stock resin numbers"
-        )
-    });
-    Ok(printer.into_iter().chain(resin).collect())
+        )),
+        None if printer.is_some() => cautions.push(format!(
+            "plate {number} names no resin: checked on stock resin numbers"
+        )),
+        _ => {}
+    }
+    Ok(cautions)
 }
 
 /// Whether `machine` stands in for a printer nobody named, which holds nothing back.
