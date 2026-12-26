@@ -70,6 +70,26 @@ new `VERSION`: a field removed, renamed or given another meaning or unit, or a n
 an enum. A new field with a default does not: an older reader reads past it. Every change
 to the manifest raises `VERSION`.
 
+`crates/core-engine/tests/manifest_shape.rs` holds the manifest's fields, types and enum
+values to the format they were written down under, and fails when they change without
+`VERSION`. With it raised, the test run once with `ENCRUST_BLESS_MANIFEST=1` writes the new
+shape down. A new meaning or unit under an old name is not seen by it.
+
+### Which release writes which format
+
+| Release | `version` |
+|---|---|
+| 0.2 | 4 |
+| 0.3, 0.4 | 5 |
+| 0.5 | 6 |
+| 0.6 to 0.10 | 7 |
+| 0.11 | 9 |
+| after 0.11 | 10 |
+
+The format is not the release number: most releases leave it as it was, and a file of a newer
+format is never written over, so a number that rose with every release would keep an older
+release from saving to files it reads whole.
+
 | Key | Type |
 |---|---|
 | `slicing` | island removal and its hanging passes, `OutputFormat`; the active plate's, taken up only with its printer. The print settings are the printer's and resin's (ADR 0380) |
