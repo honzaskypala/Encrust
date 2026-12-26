@@ -24,6 +24,12 @@ Part of [what Encrust can do](../features.md).
   the overhang angle at the wider **spacing on steep faces**; between them the spacing
   follows the angle. A long narrow part leaning just past the angle is held along its
   length, not only at its foot.
+- **Edge offset** keeps automatic tips further from the edges of a face, so an edge or corner
+  does not chip when they come off: at least that many millimetres from a tip's rim to the
+  edge, up to half the contact spacing, nought to begin with. A part too narrow for it is still
+  held, its tips as far in as they fit; the lowest point of a part, an island too small for
+  the offset and a tip added where one carries too much may stand nearer an edge. Supports placed
+  by hand stay where they were put.
 - **Auto**, the first preset in the Supports card's list and the one a new plate starts on,
   sizes every support by what it holds: the model above an island or overhang shared among
   the supports holding it, each one's share from 100 mm³ taking **Auto Medium**, from

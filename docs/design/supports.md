@@ -356,13 +356,8 @@ at 13/18 of the spacing, under 3.2 mm² at 15/18, and at the spacing itself abov
 keeping three quarters of its own spacing clear. An automatic profile takes the two areas
 from its own `island_area_mm2`. It hangs on the film alone, with no edge of a part to steady it.
 
-**Clear of the edge.** A head centred on the layer's outline is half off the surface it
-holds: its nearest face is the wall above the edge, so the tip leans out and cures onto
-that wall. Every sample is therefore taken `edge_inset_mm` in from the outline of the
-*layer* — the head's radius and one cell — which leaves the side a ledge is carried along
-alone, since material lies on both sides of it. Where a piece is further than twice the
-inset from any such room, it is narrower than a head and is sampled on its own cells as
-before; a contact that cannot stand clear is still better than none.
+**Clear of the edge.** No contact is centred on its layer's outline: each stands in by the head's
+radius and a cell, and by the profile's edge offset where there is room: [Edge inset](edge-inset.md).
 
 **Three to stand on.** A part held at one or two places is held and still rocks on the
 peel. Placement counts the supports under each piece and what it grew out of, and once
