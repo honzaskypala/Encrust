@@ -12,6 +12,7 @@ use core_engine::project::{
     link_groups, load,
 };
 use core_geometry::placed_aabb;
+use core_supports::touching;
 use std::time::Duration;
 
 use crate::hollowing::HollowReport;
@@ -313,7 +314,8 @@ fn saved_supports(
     let held = &object.supports;
     let trees: Vec<_> = held.frozen.iter().chain(&held.grown).collect();
     let to_plate = object.transform.to_matrix();
-    let contacts: Vec<_> = (held.points.iter().map(|point| point.contact))
+    let contacts: Vec<_> = touching(&held.points, &held.grown)
+        .into_iter()
         .chain(held.frozen.iter().flat_map(|tree| tree.contacts()))
         .map(|contact| to_plate.transform_point3(contact))
         .collect();
@@ -331,6 +333,7 @@ fn saved_supports(
         contacts,
         standing,
         unheld: Vec::new(),
+        crowded: model.crowded_mm.clone(),
         trees: standing,
         faces: model.supports.iter().map(|mesh| mesh.faces.len()).sum(),
         made_for_resin: manifest.supports_on_other_resin(object).map(str::to_owned),

@@ -236,6 +236,117 @@ fn contacts_nothing_can_stand_under_are_located_under_what_they_hold() {
     }
 }
 
+/// The supports of a shelf over a wall by a profile of `clearance_mm`, asked for 0.8 mm off it.
+fn supports_beside_a_wall(clearance_mm: &str) -> Value {
+    supports_beside_a_wall_and(clearance_mm, &[])
+}
+
+/// [`supports_beside_a_wall`] with the flags `more`.
+fn supports_beside_a_wall_and(clearance_mm: &str, more: &[&str]) -> Value {
+    let name = format!(
+        "beside-a-wall-{}-{}",
+        clearance_mm.replace('.', "-"),
+        more.len()
+    );
+    let model = write_boxes_stl(
+        &name,
+        &[
+            ([0.0, 0.0, 0.0], [2.0, 5.0, 8.0]),
+            ([0.0, 0.0, 8.0], [12.0, 5.0, 10.0]),
+        ],
+    );
+    let profile = std::env::temp_dir().join(format!("encrust-cli-tests/{name}.toml"));
+    fs::write(
+        &profile,
+        format!("name = \"Beside a wall\"\nclearance_mm = {clearance_mm}\n"),
+    )
+    .expect("write the support profile");
+    let out = output_dir(&name);
+    let panel = test_panel();
+    let asked = [
+        "slice",
+        model.to_str().unwrap(),
+        "--profile",
+        panel.to_str().unwrap(),
+        "--layer-height",
+        "0.5",
+        "--support-profile",
+        profile.to_str().unwrap(),
+        "--points-in-object",
+        "--support-at",
+        "2.8,2.5,8",
+        "--support-only-at",
+        "-o",
+        out.to_str().unwrap(),
+        "--json",
+    ];
+    let report = json_of(&[&asked[..], more].concat());
+    report["supports"].clone()
+}
+
+#[test]
+fn a_support_its_clearance_does_not_fit_is_counted_and_located() {
+    let fits = supports_beside_a_wall("0.5");
+    assert_eq!(fits["standing"], 1, "{fits}");
+    assert_eq!(fits["under_clearance"], 0, "half a millimetre fits: {fits}");
+    let stepped = point(&fits["contacts_at_mm"][0]);
+    let tight_at = |tight: &Value| point(&tight["contacts_at_mm"][0]);
+
+    let tight = supports_beside_a_wall("3.0");
+    assert_eq!(tight["standing"], 1, "it still stands: {tight}");
+    assert_eq!(tight["under_clearance"], 1, "3 mm fits nowhere: {tight}");
+    let places = tight["under_clearance_at_mm"]
+        .as_array()
+        .expect("supports lists them");
+    assert_eq!(places.len(), 1, "one place per support counted");
+    let moved_mm = stepped[0] - tight_at(&tight)[0];
+    assert!(
+        moved_mm > 0.05,
+        "the contact is listed where it was stepped to, {moved_mm} mm on"
+    );
+}
+
+#[test]
+fn a_saved_project_counts_its_supports_under_clearance_as_its_run_did() {
+    let saved = std::env::temp_dir().join("encrust-cli-tests/beside-a-wall-saved.encrust");
+    let saved = saved.to_str().unwrap();
+    let grown = supports_beside_a_wall_and("3.0", &["--project-out", saved]);
+    let (panel, resin) = (test_panel(), test_resin());
+    let opened = json_of(&[
+        "estimate",
+        saved,
+        "--profile",
+        panel.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+        "--json",
+    ]);
+    let opened = &opened["models"][0]["supports"];
+    assert_eq!(grown["under_clearance"], 1, "{grown}");
+    assert_eq!(opened["under_clearance"], 1, "{opened}");
+    for key in ["under_clearance_at_mm", "contacts_at_mm"] {
+        let (saved, ran) = (point(&opened[key][0]), point(&grown[key][0]));
+        assert!(
+            saved
+                .iter()
+                .zip(ran)
+                .all(|(one, other)| (one - other).abs() < 1e-3),
+            "{key}: {saved:?} saved, {ran:?} as it ran"
+        );
+    }
+}
+
+#[test]
+fn supports_merged_are_counted_under_clearance_as_they_stand_merged() {
+    // Alone only the one by the wall is near it; joined, both hang from a body that is.
+    let apart = ["--support-at", "9.5,2.5,8"];
+    let alone = supports_beside_a_wall_and("1.5", &apart);
+    let merge = ["--merge-supports", "2.8,2.5,8;9.5,2.5,8"];
+    let merged = supports_beside_a_wall_and("1.5", &[apart, merge].concat());
+    assert_eq!(alone["under_clearance"], 1, "{alone}");
+    assert_eq!(merged["under_clearance"], 2, "{merged}");
+}
+
 /// BUG: the check took the first layer cut to stand on the plate, so a model lifted with
 /// nothing under it was reported as sound.
 #[test]

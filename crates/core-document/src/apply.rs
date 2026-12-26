@@ -156,6 +156,8 @@ pub enum Report {
         standing: usize,
         /// The contacts no tree carries, plate mm, each with why.
         unheld: Vec<(Vec3, core_supports::Unstood)>,
+        /// The contacts of supports nearer the model beside them than their clearance, plate mm.
+        crowded_mm: Vec<Vec3>,
     },
     /// Supports of an object were joined into one.
     Merged,

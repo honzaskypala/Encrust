@@ -223,6 +223,10 @@ pub struct Supports {
     pub no_room_at_mm: Vec<[Scalar; 3]>,
     /// Why each of those has no support, in the same order.
     pub no_room_why: Vec<&'static str>,
+    /// How many supports stand nearer the model beside them than their clearance.
+    pub under_clearance: usize,
+    /// Where each of those touches the model, plate millimetres.
+    pub under_clearance_at_mm: Vec<[Scalar; 3]>,
     /// The resin they were made on, where the plate prints another (ADR 0500).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub made_for_resin: Option<String>,
@@ -340,6 +344,8 @@ impl PartReport {
                     .iter()
                     .map(|(_, why)| crate::supports::why_named(*why))
                     .collect(),
+                under_clearance: report.crowded.len(),
+                under_clearance_at_mm: report.crowded.iter().map(|at| at.to_array()).collect(),
                 made_for_resin: report.made_for_resin.clone(),
             }),
             meets: part

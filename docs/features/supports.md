@@ -210,12 +210,17 @@ Part of [what Encrust can do](../features.md).
 
 ## What a profile lets you shape
 - **Tip:** a plane or a sphere contact, with its diameter, contact spacing, how deep it
-  bites into the part (nought centres the tip's rounded end on the surface), and clearance.
+  bites into the part (nought centres the tip's rounded end on the surface).
   A sphere also has a neck, how wide its cone leaves the ball: wider holds better and leaves
   the same mark. Every strength the supports are judged by is read where the tip is narrowest,
   for a sphere usually its neck.
 - **Body:** diameter, overhang angle, branch angle, branching on or off, merge distance,
   longest strut, tips per trunk, maximum length, standing on the model on or off.
+- **Clearance:** the air a support keeps from every surface beside it, tip included; the face
+  the tip holds is not beside it. A tip too near a wall steps up to 1 mm along the face, its head
+  as straight as before, by Grow or by a click. Where that much air fits nowhere, the support still
+  stands and the tooltip of Grow counts it; `encrust` prints `under clearance` and lists where in
+  `--json`.
 - **Small pillar:** a separate thin shape for short supports from the part to the part.
   Tips that could each stand as one are not merged into a full support on the part. Each
   end is rounded and meets the part square on, leaving a round mark of the pillar's

@@ -531,8 +531,8 @@ fn say_turned(parts: &mut [Part], turned: &HashMap<ObjectId, (Quat, Scalar)>) {
     }
 }
 
-/// Checks where each of `parts` stands, its models and their supports as one box; answers the
-/// part each of `models` belongs to.
+/// Checks where each of `parts` stands, its models and their supports as one box, and which
+/// supports stand nearer than their clearance; answers the part each of `models` belongs to.
 fn stood(
     parts: &mut [Part],
     models: &[Model],
@@ -541,9 +541,16 @@ fn stood(
 ) -> Vec<usize> {
     let mut stands_in: Vec<Option<Aabb>> = vec![None; parts.len()];
     let mut owners = Vec::with_capacity(models.len());
+    // As the supports stand at last: a merge after they were grown stands them another way.
+    for supports in parts.iter_mut().filter_map(|part| part.supports.as_mut()) {
+        supports.crowded.clear();
+    }
     for (index, model) in models.iter().enumerate() {
         let part = part_at[&holders[index]];
         owners.push(part);
+        if let Some(supports) = &mut parts[part].supports {
+            supports.crowded.extend(&model.crowded_mm);
+        }
         let merged = [stands_in[part], bounds(model)].into_iter().flatten();
         stands_in[part] = merged.reduce(|one, other| one.merged(&other));
     }

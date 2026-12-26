@@ -281,7 +281,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0426](0426-sweep-a-head-from-past-its-seat.md) | Sweep a head, and test a drawn tip, from past the seat its rim finds | Accepted |
 | [0427](0427-a-part-near-the-plate-stands-on-a-short-head.md) | Stand a part near the plate on a short head, and fillet a trunk at its own width | Accepted |
 | [0428](0428-no-branch-is-led-back-and-a-dragged-trunk-stands-upright.md) | Lead no branch back the way it came, and stand a dragged trunk upright | Accepted |
-| [0429](0429-a-support-with-no-room-turns-its-head-or-steps-along-its-face.md) | Turn a head or step a contact along its face before a support is left out, and say why | Accepted |
+| [0429](0429-a-support-with-no-room-turns-its-head-or-steps-along-its-face.md) | Turn a head or step a contact along its face before a support is left out, and say why | Accepted; continued by 0528 |
+| [0528](0528-a-head-keeps-the-clearance-of-its-profile.md) | Keep a profile's clearance round the head too, and say where it does not fit | Accepted |
 | [0430](0430-a-merge-joint-stands-as-high-as-its-branches-are-long-and-holds-three.md) | Stand a merge's joint as high as its branches are long, and hang three branches at most | Accepted |
 | [0431](0431-a-support-standing-on-another-goes-with-it.md) | A support standing on another goes where that one is carried | Proposed |
 | [0432](0432-a-part-stands-two-millimetres-up-on-pads-bevelled-at-forty-five-degrees.md) | Lift a part 2 mm, on pads bevelled at forty-five degrees | Proposed |

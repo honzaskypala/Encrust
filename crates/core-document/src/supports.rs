@@ -147,9 +147,10 @@ fn supported(
     Report::Supported {
         placed,
         trees,
-        contacts_mm: supports.contacts(transform),
+        contacts_mm: supports.touching(transform),
         standing: supports.standing(),
         unheld: unheld(supports, transform),
+        crowded_mm: supports.crowded().to_vec(),
     }
 }
 

@@ -494,8 +494,8 @@ rays: its axis and eight on the ring (ADR 0077). A foot on the plate is tested f
 middle out instead, 32 rays across the plate at three heights, so a toe standing inside
 it is found too (ADR 0327, 0492). A first hit on a back face is a body that set off inside
 the solid, which a forward ray otherwise reports as clear air out to the far wall. Where a
-body belongs in the surface it is exempt: the head at a tip is swept on its own (ADR
-0339), the top of a trunk under it bare, and a landing stops the beam `(radius + clearance) · tan(slope)` above the
+body belongs in the surface it is exempt: the head at a tip is swept on its own and keeps its [air](support-air.md) (ADR
+0339, 0528), the top of a trunk under it bare, and a landing stops the beam `(radius + clearance) · tan(slope)` above the
 face, which is where the beam already reaches it. A face leaning more than 45 degrees from
 horizontal is not a landing: there is nothing under a foot on it.
 

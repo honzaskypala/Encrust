@@ -157,6 +157,16 @@ impl ModelSupports {
             .collect()
     }
 
+    /// [`Self::contacts`] as they stand: a point's where its tree holds it, once grown.
+    pub fn touching(&self, transform: Transform) -> Vec<Vec3> {
+        let matrix = transform.to_matrix();
+        touching(&self.points, &self.grown(transform))
+            .into_iter()
+            .chain(self.frozen.iter().flat_map(SupportTree::contacts))
+            .map(|contact| matrix.transform_point3(contact))
+            .collect()
+    }
+
     /// Where the supports touch the model, in the model's own space.
     pub fn points(&self) -> &[SupportPoint] {
         &self.points
@@ -232,6 +242,17 @@ impl ModelSupports {
         self.drawn_at = transform;
         built
     }
+}
+
+/// Where each of `points` is held by one of `grown`, in the same space, else where it was asked.
+pub fn touching(points: &[SupportPoint], grown: &[SupportTree]) -> Vec<Vec3> {
+    let mut contacts: Vec<Vec3> = points.iter().map(|point| point.contact).collect();
+    for (point, at) in grown.iter().flat_map(SupportTree::held) {
+        if let Some(contact) = contacts.get_mut(point) {
+            *contact = at;
+        }
+    }
+    contacts
 }
 
 #[cfg(test)]
