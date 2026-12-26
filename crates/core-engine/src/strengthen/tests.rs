@@ -343,3 +343,28 @@ fn tips_held_beside_a_weak_one_share_its_slab_and_spare_it() {
         "24 tips standing beside it carry the slab with it"
     );
 }
+
+#[test]
+fn a_sphere_tip_is_strengthened_by_its_neck_and_not_by_its_ball() {
+    // A 6 mm slab puts about 6 MPa on a tip 0.6 mm across and 46 MPa on one of 0.3 mm, of 13.
+    let slab = Slab::new(6.0);
+    let added = |neck_mm| {
+        let mut profile = SupportProfile::shipped("light").expect("light ships");
+        profile.tip.shape = printer_profiles::ContactShape::Sphere;
+        profile.tip.contact_diameter_mm = 0.6;
+        profile.tip.contact_depth_mm = 0.3;
+        profile.tip.neck_diameter_mm = neck_mm;
+        let plan = SupportPlan::of(profile);
+        strengthen(
+            slab.underside(),
+            &mut slab.middle(),
+            &[],
+            &plan,
+            &mut || true,
+        )
+        .expect("the slab reads")
+        .added
+    };
+    assert!(added(None) > 0, "a neck of 0.3 mm is weak under the slab");
+    assert_eq!(added(Some(0.6)), 0, "a neck as wide as the ball holds it");
+}

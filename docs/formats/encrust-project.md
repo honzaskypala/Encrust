@@ -46,7 +46,7 @@ The header is read on its own before anything else (ADR 0496):
 
 | Key | What it says |
 |---|---|
-| `version` | the format written; this build writes 9 |
+| `version` | the format written; this build writes 10 |
 | `min_reader` | the oldest format whose reader opens the file; this build writes 9 |
 | `written_by` | the Encrust release that wrote it, such as `0.11.0` |
 
@@ -69,6 +69,26 @@ A change to the manifest that an older reader would misread raises `MIN_READER` 
 new `VERSION`: a field removed, renamed or given another meaning or unit, or a new value of
 an enum. A new field with a default does not: an older reader reads past it. Every change
 to the manifest raises `VERSION`.
+
+`crates/core-engine/tests/manifest_shape.rs` holds the manifest's fields, types and enum
+values to the format they were written down under, and fails when they change without
+`VERSION`. With it raised, the test run once with `ENCRUST_BLESS_MANIFEST=1` writes the new
+shape down. A new meaning or unit under an old name is not seen by it.
+
+### Which release writes which format
+
+| Release | `version` |
+|---|---|
+| 0.2 | 4 |
+| 0.3, 0.4 | 5 |
+| 0.5 | 6 |
+| 0.6 to 0.10 | 7 |
+| 0.11 | 9 |
+| after 0.11 | 10 |
+
+The format is not the release number: most releases leave it as it was, and a file of a newer
+format is never written over, so a number that rose with every release would keep an older
+release from saving to files it reads whole.
 
 | Key | Type |
 |---|---|
@@ -97,6 +117,7 @@ to the manifest raises `VERSION`.
 | `objects[].supports.raft_lift_mm` | how much of the height in `transform` is the raft's lift (ADR 0238); absent in older files and read as 0 |
 | `supports.raft` | the raft every model without its own stands on (ADR 0253); absent in older files, where it is read from the first group's profile |
 | `supports.groups[].link` | the saved support profile a group is built to, `{ id, base }`: its catalogue id and that profile as the group last took it up, the fields the group differs in being the plate's edits (ADR 0468); absent in older files, and linked on opening by the profile's numbers, else its name |
+| `supports.groups[].profile.tip.neck_diameter_mm` | how wide a sphere tip's cone leaves its ball, mm, in every profile the file holds (ADR 0525); `null`, or absent in format 9 and below, for half the contact |
 | `supports.sizing` | the automatic profile supports are sized by, numbers as edited, and whether a run uses it (ADR 0334); absent when none was chosen, and in older files |
 | `supports.inline_spacing_mm` | how far apart a line of supports drawn with shift stands, mm (ADR 0330); absent in older files and read as the default |
 | `supports.fill_profiles` | the saved support profiles a fill builds its `rim` and its `inside` to, by id (ADR 0331); absent, or either one, builds to the group in hand |

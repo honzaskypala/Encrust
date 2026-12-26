@@ -1,4 +1,4 @@
-use super::{Grid, SupportProfile};
+use super::{ContactShape, Grid, SupportProfile};
 use crate::ProfileError;
 use crate::ranges::{self, Held, count, support};
 
@@ -66,6 +66,11 @@ impl SupportProfile {
             (
                 "tip.contact_diameter_mm",
                 tip.contact_diameter_mm,
+                support::CONTACT_DIAMETER,
+            ),
+            (
+                "tip.neck_diameter_mm",
+                tip.neck_diameter_mm.unwrap_or(tip.contact_diameter_mm),
                 support::CONTACT_DIAMETER,
             ),
             ("tip.contact_depth_mm", tip.contact_depth_mm, support::BITE),
@@ -203,6 +208,15 @@ impl SupportProfile {
     /// Every ring of a column is at least as wide as the one above it. A column that
     /// narrows downwards turns itself inside out where the two rings cross.
     pub(super) fn validate_widths(&self) -> Result<(), ProfileError> {
+        // A cone cannot leave a ball wider than the ball is.
+        if let (ContactShape::Sphere, Some(neck_mm)) = (self.tip.shape, self.tip.neck_diameter_mm) {
+            order(
+                "tip.neck_diameter_mm",
+                neck_mm,
+                "tip.contact_diameter_mm",
+                self.tip.contact_diameter_mm,
+            )?;
+        }
         // The contact is not in this chain: a head wider than the pillar under it is a
         // cone that narrows, not an inversion.
         let rings = [

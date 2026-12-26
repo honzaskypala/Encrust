@@ -101,7 +101,7 @@ const NECK_TIP_MM: f32 = 0.6;
 /// place thick enough to carry part of the pull.
 pub fn neck_profile(profile: &SupportProfile) -> SupportProfile {
     let mut sturdy = profile.clone();
-    sturdy.tip.contact_diameter_mm = sturdy.tip.contact_diameter_mm.max(NECK_TIP_MM);
+    sturdy.tip.widen_to(NECK_TIP_MM);
     sturdy.small_pillar.diameter_mm = sturdy.small_pillar.diameter_mm.max(NECK_TIP_MM);
     sturdy
 }
@@ -112,8 +112,7 @@ pub fn neck_profile(profile: &SupportProfile) -> SupportProfile {
 pub fn held_by_shape(kind: &RiskKind, shapes: &[SupportProfile]) -> usize {
     let holds = |shape: &SupportProfile| match *kind {
         RiskKind::Island { area_mm2 } | RiskKind::Floating { area_mm2 } => {
-            let tip_mm = shape.tip.contact_diameter_mm;
-            let tip_mm2 = std::f32::consts::PI * (tip_mm / 2.0).powi(2);
+            let tip_mm2 = std::f32::consts::PI * shape.held_radius_mm().powi(2);
             // Pulled as a disc of its area, whose polar moment is the area squared over 2π.
             let area = f64::from(area_mm2);
             tip_holds_n(tip_mm2) >= pull_n(area, area * area / std::f64::consts::TAU)
@@ -132,11 +131,10 @@ pub fn held_by_shape(kind: &RiskKind, shapes: &[SupportProfile]) -> usize {
 /// The section `profile` adds to a neck per support, mm²: the narrower of a tip and a small
 /// pillar, whichever it stands as.
 fn neck_tip_mm2(profile: &SupportProfile) -> f32 {
-    let across = profile
-        .tip
-        .contact_diameter_mm
-        .min(profile.small_pillar.diameter_mm);
-    std::f32::consts::PI * (across / 2.0).powi(2)
+    let radius_mm = profile
+        .held_radius_mm()
+        .min(profile.small_pillar.radius_mm());
+    std::f32::consts::PI * radius_mm.powi(2)
 }
 
 /// Around a piece's centre, in units of its radius of gyration: the centre, then opposite

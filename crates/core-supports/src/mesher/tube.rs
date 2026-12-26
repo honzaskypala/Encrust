@@ -1,4 +1,5 @@
 use core_geometry::{Mesh, Quat, Scalar, Vec3};
+use printer_profiles::TipSegment;
 
 /// Rings closer together than this are the same ring, and the band between them would be
 /// a strip of zero-area faces. Well under the pitch of any printable panel.
@@ -86,16 +87,12 @@ pub fn round_off(rings: &mut Vec<Ring>, along_mm: Scalar, radius_mm: Scalar) {
     }
 }
 
-/// Rings of a ball whose top sits `bite_mm` above the contact along the tube's axis; the poles
-/// are left out: the sweep's cap is the top and the bottom is inside the segment under it.
-pub fn ball(rings: &mut Vec<Ring>, bite_mm: Scalar, radius_mm: Scalar, steps: u32) {
-    for step in 1..steps {
-        let angle = std::f32::consts::PI * step as Scalar / steps as Scalar;
-        push(
-            rings,
-            radius_mm.mul_add(1.0 - angle.cos(), -bite_mm),
-            radius_mm * angle.sin(),
-        );
+/// Rings of `tip`'s ball, its top `bite_mm` above the contact along the tube's axis, down to
+/// the neck its cone leaves it by; the top itself is the sweep's cap.
+pub fn ball(rings: &mut Vec<Ring>, bite_mm: Scalar, tip: &TipSegment, steps: u32) {
+    for step in 1..=steps {
+        let (along_mm, radius_mm) = tip.ball_circle(bite_mm, step as Scalar / steps as Scalar);
+        push(rings, along_mm, radius_mm);
     }
 }
 

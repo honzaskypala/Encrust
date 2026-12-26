@@ -120,10 +120,10 @@ bite of nought half the ball is in the part, and the face cuts it in a circle of
 contact's width however the head leans. Its pole is held to half the wall, the centre
 coming back out where the ball would reach further (ADR 0339). The tip a trunk standing on
 the part ends in is rounded the same way, and so is each end of a small pillar, to its own
-diameter whatever the tip shape (ADR 0340). `sphere` is a
-ball with its upper pole `bite_mm` in — more material inside the model, so a firmer hold;
-its rings run past the contact and rings never climb, so the neck is shorter than
-`top.length_mm`.
+diameter whatever the tip shape (ADR 0340). `sphere` is a ball with its upper pole
+`bite_mm` in, a firmer hold, down to the neck its cone leaves it by, `tip.neck_diameter_mm`
+or half the contact: `r + √(r² − n²) − bite` out of the face for radii `r` and `n`. The
+narrower of the neck and the face's cut through the ball holds it (ADR 0525).
 
 **Feet.** `bottom.shape` sets the ring's side count and whether it tapers upward:
 `cylinder` (`facets`, no), `cone` (`facets`, to 45% of the rim), `prism` (6),

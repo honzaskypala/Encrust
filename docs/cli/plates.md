@@ -115,7 +115,7 @@ encrust estimate plate.encrust --plate 2 --machine-on-every-plate --project-out 
 
 A Lychee scene (`.lys`, or a `.lyt` with its models' files where it says or beside it) or a Chitubox
 project (`.chitubox`, `.ctp`) is taken wherever a project is, and prints about the middle of the plate
-of the printer you name (ADR 0525, 0526); `inspect` needs no printer and counts from the middle.
+of the printer you name (ADR 0526, 0527); `inspect` needs no printer and counts from the middle.
 `--project-out` keeps it as a project and is refused over the file itself:
 
 ```sh

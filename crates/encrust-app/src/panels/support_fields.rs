@@ -201,6 +201,8 @@ fn degrees(
 /// A ring wider than the one above it turns a support inside out where the two cross.
 /// The fields are independent, so the order is restored here rather than forbidden there.
 pub fn keep_in_order(profile: &mut SupportProfile) {
+    let tip = &mut profile.tip;
+    tip.neck_diameter_mm = (tip.neck_diameter_mm).map(|neck| neck.min(tip.contact_diameter_mm));
     profile.branching.max_trunk_diameter_mm = profile
         .branching
         .max_trunk_diameter_mm
@@ -246,6 +248,15 @@ mod tests {
             ),
             "which is what the field's button puts back"
         );
+    }
+
+    #[test]
+    fn a_contact_made_narrower_than_its_neck_narrows_the_neck() {
+        let mut profile = SupportProfile::shipped("medium").expect("the medium preset ships");
+        profile.tip.neck_diameter_mm = Some(0.5);
+        profile.tip.contact_diameter_mm = 0.35;
+        keep_in_order(&mut profile);
+        assert_eq!(profile.tip.neck_diameter_mm, Some(0.35));
     }
 
     #[test]

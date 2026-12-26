@@ -7,9 +7,9 @@ use crate::tree::{SupportTree, TreeNode};
 use core_geometry::{Mesh, Ray, Scalar, Vec2, Vec3};
 use printer_profiles::{ContactShape, SupportProfile};
 
-/// How many rings a sphere tip is drawn with, as a fraction of the facets: under a millimetre
-/// across, it needs far fewer rings than sides.
-pub(super) const SPHERE_RINGS: u32 = 6;
+/// How many rings a sphere tip is drawn with down to its neck: under a millimetre across, it
+/// needs far fewer rings than sides.
+pub(super) const SPHERE_RINGS: u32 = 5;
 
 /// The tip alone, from `contact` out to `neck`: what a support that cannot stand is shown
 /// as before it is put down.
@@ -80,8 +80,8 @@ pub(super) fn head(
         return;
     }
     if profile.tip.shape == ContactShape::Sphere {
-        ball(rings, style.bite_mm(profile), contact_mm, SPHERE_RINGS);
-        // One cone from the contact out to the body's own width; see `docs/decisions/0238`.
+        ball(rings, style.bite_mm(profile), &profile.tip, SPHERE_RINGS);
+        // One cone from the neck out to the body's own width; see `docs/decisions/0525`.
         push(rings, top_mm, body_mm);
         return;
     }
@@ -163,3 +163,6 @@ pub(super) fn apex_of(
     };
     node.position - direction * depth_mm
 }
+
+#[cfg(test)]
+mod tests;

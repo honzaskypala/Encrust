@@ -330,3 +330,29 @@ fn a_neck_no_count_of_supports_holds_takes_the_heaviest_shape() {
     };
     assert_eq!(held_by_shape(&light, &three_shapes()), 0);
 }
+
+/// `shape` with a sphere of its own width for a tip, its neck half of that.
+fn balled(shape: &SupportProfile) -> SupportProfile {
+    let mut ball = shape.clone();
+    ball.tip.shape = printer_profiles::ContactShape::Sphere;
+    ball.tip.contact_depth_mm = ball.contact_radius_mm();
+    ball
+}
+
+#[test]
+fn an_island_is_held_by_a_sphere_tips_neck_and_not_by_its_ball() {
+    // 300 mm² pulls about 1 N: a 0.6 mm tip bears 2.9 N, its 0.3 mm neck 0.73 N.
+    let wide = RiskKind::Island { area_mm2: 300.0 };
+    let balls = three_shapes().map(|shape| balled(&shape));
+    assert_eq!(held_by_shape(&wide, &balls), 2, "its neck is 0.6 mm");
+}
+
+#[test]
+fn a_sphere_tip_holding_a_neck_has_a_neck_thick_enough_itself() {
+    let sturdy = neck_profile(&balled(&three_shapes()[0]));
+    assert!(
+        (2.0 * sturdy.tip.neck_radius_mm() - NECK_TIP_MM).abs() < 1e-6,
+        "{NECK_TIP_MM} mm, got {}",
+        2.0 * sturdy.tip.neck_radius_mm()
+    );
+}

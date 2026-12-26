@@ -490,6 +490,9 @@ fn a_number_past_what_the_window_offers_is_refused_by_its_key() {
     refused("tip.contact_diameter_mm", |profile| {
         profile.tip.contact_diameter_mm = 100.0;
     });
+    refused("tip.neck_diameter_mm", |profile| {
+        profile.tip.neck_diameter_mm = Some(0.0);
+    });
     refused("islands.share", |profile| {
         profile.islands.share[2] = f32::INFINITY;
     });
@@ -510,4 +513,122 @@ fn a_key_no_support_has_is_refused_by_its_dotted_name() {
     let odd = format!("densty = 2.0\n{good}");
     let error = SupportProfile::from_toml_str(&odd, path()).expect_err("a slip");
     assert!(matches!(error, ProfileError::UnknownKey { key, .. } if key == "densty"));
+}
+
+/// A sphere tip 0.35 mm across on a 0.8 mm pillar, 2 mm of cone between them.
+fn sphere(bite_mm: f32, neck_mm: Option<f32>) -> SupportProfile {
+    let mut profile = SupportProfile::shipped("medium").expect("the medium preset ships");
+    profile.tip.shape = ContactShape::Sphere;
+    profile.tip.contact_diameter_mm = 0.35;
+    profile.tip.contact_depth_mm = bite_mm;
+    profile.tip.neck_diameter_mm = neck_mm;
+    profile.top.length_mm = 2.0;
+    profile.middle.diameter_mm = 0.8;
+    profile.small_pillar.diameter_mm = 0.3;
+    profile
+}
+
+#[test]
+fn a_sphere_tip_holds_by_the_narrowest_of_its_neck_and_the_cut_through_its_ball() {
+    let chord = |bite: f32| (bite * (0.35 - bite)).sqrt();
+    // Sunk 0.5 mm, the ball ends 0.15 mm in and the equator, a neck as wide, 0.325 mm in.
+    let cone = 0.175 + (0.4 - 0.175) * 0.325 / 2.325;
+    for (bite, neck, want, what) in [
+        (
+            0.2,
+            None,
+            0.0875,
+            "half the contact where no neck is stated",
+        ),
+        (0.2, Some(0.3), 0.15, "the neck stated"),
+        (
+            0.06,
+            Some(0.35),
+            chord(0.06),
+            "the face's cut through a ball barely in",
+        ),
+        (
+            0.0,
+            Some(0.35),
+            chord(0.05),
+            "a layer's cut through a ball only touching",
+        ),
+        (
+            0.5,
+            Some(0.35),
+            cone,
+            "the cone, the whole ball being inside",
+        ),
+    ] {
+        let got = sphere(bite, neck).held_radius_mm();
+        assert!(
+            (got - want).abs() < 1e-5,
+            "{what}: expected a radius of {want} mm, got {got}"
+        );
+    }
+}
+
+#[test]
+fn a_plane_tip_holds_by_what_the_face_cuts_through_it() {
+    let mut profile = sphere(0.3, Some(0.1));
+    profile.tip.shape = ContactShape::Plane;
+    assert_eq!(profile.held_radius_mm(), profile.surface_radius_mm());
+}
+
+#[test]
+fn a_tip_wider_than_its_pillar_holds_by_the_pillar() {
+    for shape in [ContactShape::Plane, ContactShape::Sphere] {
+        let mut profile = sphere(0.5, Some(1.0));
+        profile.tip.shape = shape;
+        profile.tip.contact_diameter_mm = 1.0;
+        let got = profile.held_radius_mm();
+        assert!(
+            (got - 0.4).abs() < 1e-6,
+            "{shape:?}: a 0.8 mm pillar has a radius of 0.4 mm, got {got}"
+        );
+    }
+}
+
+#[test]
+fn a_tip_is_widened_with_its_neck_and_a_wide_one_is_left_alone() {
+    let mut thin = sphere(0.2, None).tip;
+    thin.widen_to(0.6);
+    assert_eq!(thin.contact_diameter_mm, 0.6);
+    assert_eq!(thin.neck_diameter_mm, Some(0.6));
+
+    let mut wide = sphere(0.2, None).tip;
+    wide.contact_diameter_mm = 1.2;
+    let before = wide;
+    wide.widen_to(0.6);
+    assert_eq!(wide, before, "its neck is 0.6 mm unstated");
+}
+
+#[test]
+fn a_neck_is_kept_in_the_file_and_one_left_out_stays_out() {
+    for neck in [None, Some(0.3)] {
+        let profile = sphere(0.2, neck);
+        let source = toml_of(&profile);
+        assert_eq!(source.contains("neck_diameter_mm"), neck.is_some());
+        let read = SupportProfile::from_toml_str(&source, path()).expect("it reads back");
+        assert_eq!(read, profile);
+    }
+}
+
+#[test]
+fn a_neck_wider_than_its_ball_is_refused_on_a_sphere_alone() {
+    let mut profile = sphere(0.2, Some(0.4));
+    let error = SupportProfile::from_toml_str(&toml_of(&profile), path())
+        .expect_err("a cone wider than the ball it leaves");
+    assert!(
+        matches!(
+            error,
+            ProfileError::OutOfOrder {
+                smaller: "tip.neck_diameter_mm",
+                ..
+            }
+        ),
+        "{error}"
+    );
+    profile.tip.shape = ContactShape::Plane;
+    SupportProfile::from_toml_str(&toml_of(&profile), path()).expect("a plane has no neck");
 }

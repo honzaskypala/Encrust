@@ -91,8 +91,9 @@ a part is held only by the tips under it so far. A tip seats on the piece within
 it, on its own layer or within a millimetre above. A part on the plate is the plate's.
 
 Each layer's pull on a part goes through its tips read as **one section of separate discs**,
-area `A = Σ a_i`, second moments `I = Σ (a_i d_i d_iᵀ + a_i r_i² / 4)` about their centre. The
-highest stress in tip `i` is
+each its tip's narrowest from the face out (`held_radius_mm`, ADR 0525), of area `A = Σ a_i`
+and second moments `I = Σ (a_i d_i d_iᵀ + a_i r_i² / 4)` about their centre. The highest
+stress in tip `i` is
 
 `F / A + κ·d_i + |κ| r_i + |P I⁻¹ d_i| + r_i σ_max(I⁻¹ P)`, with `κ = I⁻¹ M`
 

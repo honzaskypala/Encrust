@@ -102,6 +102,22 @@ fn the_supports_tool_opening_its_groups() {
     harness.snapshot("tool_supports_groups");
 }
 
+/// A sphere tip, its neck drawn on the tip and set among its numbers.
+#[test]
+fn the_shape_tool_on_a_sphere_tip() {
+    let mut app = pictured();
+    app.tool = Tool::Shape;
+    let tip = &mut app.tools.supports.profile.tip;
+    tip.shape = printer_profiles::ContactShape::Sphere;
+    tip.contact_diameter_mm = 0.4;
+    tip.contact_depth_mm = 0.03;
+    tip.neck_diameter_mm = Some(0.3);
+    let mut harness = drawn(Harness::builder().with_size(TALL_WINDOW).wgpu(), app);
+    harness.get_by_label("Tip").click();
+    harness.run_steps(SETTLE_FRAMES);
+    harness.snapshot("tool_shape_sphere_tip");
+}
+
 /// Tall enough for the Shape tool to show the bracing's drawing and every number under it.
 const TALL_WINDOW: egui::Vec2 = egui::vec2(1280.0, 1200.0);
 

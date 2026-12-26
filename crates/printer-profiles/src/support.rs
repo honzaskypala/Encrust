@@ -109,6 +109,10 @@ fn default_steep_contact_spacing_mm() -> f32 {
     3.3
 }
 
+/// How deep a ball that only touches a face is joined to it, millimetres: the layer it ends in
+/// cures into the one over it, whatever the bite says.
+const CURED_THROUGH_MM: f32 = 0.05;
+
 /// The lowest density that still means anything. Below it the spacing runs away.
 pub const MIN_DENSITY: f32 = *ranges::support::DENSITY.start();
 
@@ -195,6 +199,30 @@ impl SupportProfile {
             }
             ContactShape::Sphere => contact,
         }
+    }
+
+    /// The tip's radius at its narrowest from the model's surface out to the pillar,
+    /// millimetres: where it tears. See `docs/decisions/0525`.
+    pub fn held_radius_mm(&self) -> f32 {
+        let tip_mm = match self.tip.shape {
+            ContactShape::Plane => self.surface_radius_mm(),
+            ContactShape::Sphere => self.sphere_held_mm(),
+        };
+        tip_mm.min(self.pillar_radius_mm())
+    }
+
+    /// The narrower of a sphere tip's neck and the face's cut through its ball, radius in mm.
+    fn sphere_held_mm(&self) -> f32 {
+        let contact = self.contact_radius_mm();
+        let bite = self.tip.contact_depth_mm.max(CURED_THROUGH_MM);
+        let (out, neck) = self.tip.ball_circle(bite, 1.0);
+        if out < 0.0 {
+            // The ball and its neck are inside the part, so the face cuts the cone.
+            let share = -out / (self.top.length_mm - out).max(1e-3);
+            return (self.pillar_radius_mm() - neck).mul_add(share, neck);
+        }
+        let sunk = bite.min(contact);
+        neck.min((sunk * (2.0 * contact - sunk)).sqrt())
     }
 
     pub fn base_radius_mm(&self) -> f32 {
