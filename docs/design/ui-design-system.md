@@ -125,10 +125,9 @@ in and rises `LIFT_PT` as it comes; a menu fades in by egui's own `animation_tim
 `FAST`; a notice whose job ended fades out as it last stood. A job's bar runs a sheen, a
 running job's glyph turns, a busy printer's dot breathes, an armed control's ring pulses:
 the only motions that loop, each a function of `motion` (`spin`, `sheen`, `breathe`,
-`pulse`), so nothing outside it names a period. The camera's swing to a view is
-`motion::turn_s`. *Reduce motion* in Settings → Appearance sets every duration to nought and
-holds every loop still; `ARMED` is a wait, not a motion, and stays. Nothing asks for a frame
-once nothing moves.
+`pulse`) or, for the start page's lights, timed by its `TWINKLE_S` and `BREEZE_S`. The
+camera's swing to a view is `turn_s`. *Reduce motion* sets every duration to nought, stops
+every loop and takes the snow away, but not the wait `ARMED`. At rest no frame is asked for.
 
 ## Widgets
 
@@ -244,6 +243,7 @@ paints from tokens only.
 | `window_frame` | The Settings and Machine and resin windows' frame: title row, list, header, page, action bar, tabs and table |
 | `section_tab` | One of the tabs over a form that scroll to its blocks: a pill washed in the accent while its block is in view, a quiet *OFF* after it while switched off |
 | `start_title`, `drop_zone_box`, `picture_tile` | The start page's title and lede; the dashed zone a file is dropped on; a tile of a picture over a name, a fetch's `progress_bar` along the picture's foot |
+| `Snow`, `Garland` | The start page's snow, in `snow` and `snow_shade`, and its string of `lights` on a `light_wire`: [`snow.md`](snow.md) |
 
 A named number is a `number_row`, its unit inside the box in `text_low`; a box standing under
 a `field_label` of its own carries the unit in that label's brackets instead.
@@ -279,7 +279,7 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | Machine, resin, network, agents | `PRINTER`, `FLASK`, `WIFI_HIGH`, `ROBOT` |
 | Model view, model beside layer, layer | `CUBE`, `COLUMNS`, `SQUARE_HALF` |
 | Frame, home, grid, see through, as printed, perspective; all plates | `FRAME_CORNERS`, `HOUSE`, `GRID_FOUR`, `CIRCLE_HALF`, `SPARKLE`, `PERSPECTIVE`; `SQUARES_FOUR` |
-| Empty plate | `CUBE_FOCUS` |
+| Empty plate; the start page's decorations | `CUBE_FOCUS`; `SNOWFLAKE` |
 | Duplicate, array, arrange, remove | `COPY`, `GRID_NINE`, `LAYOUT`, `TRASH` |
 | Visible, hidden | `EYE`, `EYE_SLASH` |
 | Slice, slice to a file, send, start | `STACK`, `DOWNLOAD_SIMPLE`, `PAPER_PLANE_TILT`, `PLAY` |

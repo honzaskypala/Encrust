@@ -17,8 +17,8 @@ known gaps are at the end, each closed in its own commit.
 5. **Never frozen.** Work longer than a frame runs off the drawing thread, with progress and
    Cancel.
 6. **Moves only to show a change.** A fold, a window, a notice, a pressed or armed control
-   animates from `theme::motion`; nothing moves for decoration, and nothing at all with
-   *Reduce motion* on.
+   animates from `theme::motion`; nothing moves for decoration but the start page's
+   snow and lights ([`snow.md`](snow.md)), and nothing at all with *Reduce motion* on.
 
 ## A tool panel
 

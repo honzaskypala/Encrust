@@ -10,8 +10,8 @@ use core_supports::{
 use crate::error::EngineError;
 use crate::stand::SupportPlan;
 use crate::strengthen::{
-    AROUND, MOST_ROUNDS, NEIGHBOUR_SPACINGS, TAKEN_SHARE, Underside, WANTED_MARGIN, carried,
-    heavier, neighbour, seat_over, table_radius,
+    AROUND, MOST_ROUNDS, NEIGHBOUR_SPACINGS, TAKEN_SHARE, Underside, WANTED_MARGIN, beside_edge,
+    carried, heavier, neighbour, seat_over, table_radius,
 };
 
 /// How far under a swaying layer a contact is looked for, in the placement's spacing.
@@ -97,7 +97,7 @@ fn sprung_tips(
     (placed, profiles): (&Placed, Profiles),
 ) -> Vec<Tip> {
     let table = plan.table();
-    let held_radius_mm = plan.placing().surface_radius_mm();
+    let held_radius_mm = plan.placing().held_radius_mm();
     let points: Vec<SupportPoint> = needs
         .iter()
         .map(|need| SupportPoint {
@@ -258,7 +258,9 @@ fn under_sway(
             let held_mm = reach_mm * NEIGHBOUR_SPACINGS * TAKEN_SHARE;
             seat_over(model, from, z, (held_mm, taken))
         })
-        .max_by(|a, b| a.z.total_cmp(&b.z))
+        .map(|seat| (beside_edge(model, seat), seat))
+        .max_by(|(a_near, a), (b_near, b)| b_near.cmp(a_near).then(a.z.total_cmp(&b.z)))
+        .map(|(_, seat)| seat)
 }
 
 #[cfg(test)]

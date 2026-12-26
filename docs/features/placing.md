@@ -175,7 +175,8 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
 **Many models:**
 - **Arrange the plate** automatically, largest model first, clear of a printer's plate inset,
   packed into as small a pile as it finds and turned a quarter about the vertical where that
-  packs tighter; a model longer than the plate is turned about the vertical by the least that
+  packs tighter; where one would find no room, other orders and turns are tried before it is
+  left out; a model longer than the plate is turned about the vertical by the least that
   fits it. Models keep the gap from each other and from each other's supports and rafts;
   supports and rafts of two models may overlap. What finds no room is set down past the
   plate's right edge, never on another model; a plate whose models already all stand clear

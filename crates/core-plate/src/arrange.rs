@@ -4,7 +4,13 @@ use crate::occupied::Occupied;
 use crate::place::all_clear;
 use crate::turn::turn_about;
 use core_geometry::{Scalar, Transform, Vec2};
+use std::borrow::Borrow;
+use std::cmp::Reverse;
 use std::f32::consts::FRAC_PI_2;
+
+mod retry;
+
+use retry::retried;
 
 /// What packing the plate is allowed to assume.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -25,6 +31,26 @@ impl Default for ArrangeSettings {
             clearance_mm: 3.0,
             margin_mm: 2.0,
         }
+    }
+}
+
+impl ArrangeSettings {
+    /// These settings with models let up to the edge of the plate.
+    pub(crate) fn flush(&self) -> Self {
+        Self {
+            margin_mm: 0.0,
+            ..*self
+        }
+    }
+
+    /// The width of a cell, millimetres, never zero.
+    pub(crate) fn cell_width_mm(&self) -> Scalar {
+        self.cell_mm.max(Scalar::EPSILON)
+    }
+
+    /// The whole cells that keep `length_mm` clear; none for a negative length.
+    pub(crate) fn cells_over(&self, length_mm: Scalar) -> usize {
+        (length_mm / self.cell_width_mm()).ceil().max(0.0) as usize
     }
 }
 
@@ -51,8 +77,8 @@ impl PlateArea {
 pub struct Placed {
     /// Which of the footprints given to [`arrange`] this is.
     pub index: usize,
-    /// How the model first turns about the vertical, a quarter about the middle of its
-    /// footprint or not at all; the identity where it does not.
+    /// How the model first turns about the vertical, by quarters about the middle of its
+    /// footprint; the identity where it does not.
     pub turn: Transform,
     /// How far the model then moves across the plate, millimetres. Height is not touched.
     pub offset_mm: Vec2,
@@ -80,9 +106,9 @@ pub struct Arranged {
 }
 
 /// Footprints are bitmaps so concave models nest without a polygon boolean (ADR 0088); what
-/// fits nowhere is set aside past the plate (ADR 0488).
+/// fits nowhere, other orders and turns tried, is set aside past the plate (ADR 0488, 0526).
 pub fn arrange(footprints: &[Footprint], area: PlateArea, settings: &ArrangeSettings) -> Arranged {
-    let mut arranged = best_packing(footprints, area, settings);
+    let arranged = best_packing(footprints, area, settings);
     if arranged.left_out.is_empty() {
         return arranged;
     }
@@ -95,6 +121,7 @@ pub fn arrange(footprints: &[Footprint], area: PlateArea, settings: &ArrangeSett
             ..Arranged::default()
         };
     }
+    let mut arranged = retried(footprints, area, settings, arranged);
     let left: Vec<(usize, &Footprint)> = (arranged.left_out.iter())
         .map(|&index| (index, &footprints[index]))
         .collect();
@@ -114,11 +141,7 @@ fn best_packing(footprints: &[Footprint], area: PlateArea, settings: &ArrangeSet
         (by_pile, Packing::Pile)
     };
     if !best.0.left_out.is_empty() && settings.margin_mm > 0.0 {
-        let flush = ArrangeSettings {
-            margin_mm: 0.0,
-            ..*settings
-        };
-        let packed = pack(footprints, area, &flush, packing);
+        let packed = pack(footprints, area, &settings.flush(), packing);
         if rank(&packed) < rank(&best) {
             best = packed;
         }
@@ -134,6 +157,79 @@ enum Packing {
     Rows,
 }
 
+impl Packing {
+    /// The most quarters a part is turned.
+    fn most_quarters(self) -> u8 {
+        match self {
+            Self::Pile => 1,
+            Self::Rows => 0,
+        }
+    }
+}
+
+/// The cells of the plate packing may use, and where they stand.
+struct Grid {
+    /// The cells inside the margin.
+    inner: Cells,
+    /// Cells left clear round each model.
+    gap: usize,
+    /// Cells the margin takes on each side.
+    margin: usize,
+    /// The corner of the area, outside the margin, plate millimetres.
+    low_mm: Vec2,
+    cell_mm: Scalar,
+}
+
+impl Grid {
+    /// The cells of `area` inside the margin of `settings`, or `None` where it leaves none.
+    fn of(area: PlateArea, settings: &ArrangeSettings) -> Option<Self> {
+        let cell_mm = settings.cell_width_mm();
+        let margin = settings.cells_over(settings.margin_mm);
+        let size_mm = area.high_mm - area.low_mm;
+        let width = (size_mm.x / cell_mm).floor().max(0.0) as usize;
+        let height = (size_mm.y / cell_mm).floor().max(0.0) as usize;
+        (width > 2 * margin && height > 2 * margin).then(|| Self {
+            inner: (width - 2 * margin, height - 2 * margin),
+            gap: settings.cells_over(settings.clearance_mm),
+            margin,
+            low_mm: area.low_mm,
+            cell_mm,
+        })
+    }
+
+    /// `laid` with its pile moved to the middle, each part from where its footprint stands.
+    fn arranged(&self, laid: Laid<'_>, footprints: &[Footprint]) -> Arranged {
+        let shift = (
+            self.margin + self.inner.0.saturating_sub(laid.pile.0) / 2,
+            self.margin + self.inner.1.saturating_sub(laid.pile.1) / 2,
+        );
+        let mut placed: Vec<Placed> = (laid.packed.into_iter())
+            .map(|Packed { index, way, at }| {
+                let cell = Vec2::new((at.0 + shift.0) as Scalar, (at.1 + shift.1) as Scalar);
+                Placed {
+                    index,
+                    turn: match way.quarters {
+                        0 => Transform::default(),
+                        quarters => turn_about(
+                            footprints[index].middle_mm(),
+                            Scalar::from(quarters) * FRAC_PI_2,
+                        ),
+                    },
+                    offset_mm: self.low_mm + cell * self.cell_mm - way.part.corner_mm,
+                }
+            })
+            .collect();
+        placed.sort_by_key(|placed| placed.index);
+        let mut left_out = laid.left_out;
+        left_out.sort_unstable();
+        Arranged {
+            placed,
+            left_out,
+            aside: Vec::new(),
+        }
+    }
+}
+
 /// [`arrange`] at the margin `settings` asks and by `packing`, whatever that leaves out, with
 /// the cells the pile covers.
 fn pack(
@@ -142,122 +238,114 @@ fn pack(
     settings: &ArrangeSettings,
     packing: Packing,
 ) -> (Arranged, usize) {
-    let cell_mm = settings.cell_mm.max(Scalar::EPSILON);
-    let margin = (settings.margin_mm / cell_mm).ceil().max(0.0) as usize;
-    let size_mm = area.high_mm - area.low_mm;
-    let width = (size_mm.x / cell_mm).floor().max(0.0) as usize;
-    let height = (size_mm.y / cell_mm).floor().max(0.0) as usize;
-    if width <= 2 * margin || height <= 2 * margin {
-        let left_out = (0..footprints.len()).collect();
-        return (
-            Arranged {
-                left_out,
-                ..Arranged::default()
-            },
-            0,
-        );
-    }
-
-    let inner = (width - 2 * margin, height - 2 * margin);
-    let gap = (settings.clearance_mm / cell_mm).ceil().max(0.0) as usize;
-    let (packed, mut left_out, pile) = pack_into_corner(footprints, inner, gap, packing);
-    let shift = (
-        margin + inner.0.saturating_sub(pile.0) / 2,
-        margin + inner.1.saturating_sub(pile.1) / 2,
-    );
-    let corner_of = |(x, y): Cells| {
-        area.low_mm + Vec2::new((x + shift.0) as Scalar, (y + shift.1) as Scalar) * cell_mm
+    let order = largest_first(footprints, (0..footprints.len()).collect());
+    let Some(grid) = Grid::of(area, settings) else {
+        let arranged = Arranged {
+            left_out: (0..footprints.len()).collect(),
+            ..Arranged::default()
+        };
+        return (arranged, 0);
     };
-    let placed = placed_at(packed, footprints, corner_of);
-    left_out.sort_unstable();
-    let arranged = Arranged {
-        placed,
-        left_out,
-        aside: Vec::new(),
-    };
-    (arranged, pile.0 * pile.1)
-}
-
-/// Each of `packed` moved from where its footprint stands to the corner `corner_of` gives its
-/// cell, turned where it was laid turned, by index.
-fn placed_at(
-    packed: Vec<Packed>,
-    footprints: &[Footprint],
-    corner_of: impl Fn(Cells) -> Vec2,
-) -> Vec<Placed> {
-    let mut placed: Vec<Placed> = (packed.into_iter())
-        .map(|one| Placed {
-            index: one.index,
-            turn: if one.turns {
-                turn_about(footprints[one.index].middle_mm(), FRAC_PI_2)
-            } else {
-                Transform::default()
-            },
-            offset_mm: corner_of(one.at) - one.part.corner_mm,
-        })
+    let ways: Vec<Vec<Way>> = (footprints.iter())
+        .map(|footprint| ways_of(footprint, packing.most_quarters()))
         .collect();
-    placed.sort_by_key(|placed| placed.index);
-    placed
+    let laid = lay(&ways, &order, &grid, packing, |_| true);
+    let pile = laid.pile.0 * laid.pile.1;
+    (grid.arranged(laid, footprints), pile)
 }
 
-/// Lays `footprints` largest first into the near left corner of a plate `inner` cells across,
-/// `gap` cells apart: what it laid, what found no room, and the cells the pile covers.
-fn pack_into_corner(
-    footprints: &[Footprint],
-    inner: Cells,
-    gap: usize,
+/// `indices` into `footprints` by the cells each covers, most first.
+pub(crate) fn largest_first<F: Borrow<Footprint>>(
+    footprints: &[F],
+    mut indices: Vec<usize>,
+) -> Vec<usize> {
+    indices.sort_by_key(|index| Reverse(footprints[*index].borrow().area_cells()));
+    indices
+}
+
+/// A footprint turned by quarters counter-clockwise, as one way it may be laid.
+struct Way {
+    part: Footprint,
+    quarters: u8,
+}
+
+/// `footprint` as it stands, then turned by up to `most_quarters`, less each turn that covers
+/// the cells an earlier way does.
+fn ways_of(footprint: &Footprint, most_quarters: u8) -> Vec<Way> {
+    let mut ways = vec![Way {
+        part: footprint.clone(),
+        quarters: 0,
+    }];
+    let mut part = footprint.clone();
+    for quarters in 1..=most_quarters {
+        part = part.quarter_turned();
+        if !ways.iter().any(|way| way.part.covers_as(&part)) {
+            let part = part.clone();
+            ways.push(Way { part, quarters });
+        }
+    }
+    ways
+}
+
+/// A footprint laid down into the corner: which it was, how turned, and its corner cell. The
+/// pile moves to the middle once, as a part laid there first splits the plate.
+struct Packed<'a> {
+    index: usize,
+    way: &'a Way,
+    at: Cells,
+}
+
+/// What [`lay`] laid, what found no room, and the cells the pile covers.
+#[derive(Default)]
+struct Laid<'a> {
+    packed: Vec<Packed<'a>>,
+    left_out: Vec<usize>,
+    pile: Cells,
+}
+
+/// Lays the footprints `order` names, each in one of its `ways`, into the near left corner of
+/// `grid`; stops early where `goes_on` refuses how many are left out.
+fn lay<'a>(
+    ways: &'a [Vec<Way>],
+    order: &[usize],
+    grid: &Grid,
     packing: Packing,
-) -> (Vec<Packed>, Vec<usize>, Cells) {
+    goes_on: impl Fn(usize) -> bool,
+) -> Laid<'a> {
+    let (inner, gap) = (grid.inner, grid.gap);
     // The plate carries a border of `gap` cells so that a clearance painted around a part
     // at the edge has somewhere to land.
     let mut plate = Occupied::empty(inner.0 + 2 * gap, inner.1 + 2 * gap);
-    let mut order: Vec<usize> = (0..footprints.len()).collect();
-    order.sort_by_key(|index| std::cmp::Reverse(footprints[*index].area_cells()));
-
-    let mut packed: Vec<Packed> = Vec::new();
-    let mut left_out = Vec::new();
-    let mut pile = (0, 0);
-    for index in order {
-        let room = (inner, gap);
-        let Some((part, turns, (x, y))) = fit(&footprints[index], &plate, room, (pile, packing))
-        else {
-            left_out.push(index);
+    let mut laid = Laid::default();
+    for &index in order {
+        let Some((way, at)) = fit(&ways[index], &plate, (inner, gap), (laid.pile, packing)) else {
+            laid.left_out.push(index);
+            if !goes_on(laid.left_out.len()) {
+                break;
+            }
             continue;
         };
-        plate.paint(&part, gap, x.cast_signed(), y.cast_signed());
-        pile = (
-            pile.0.max(x + part.mask.width()),
-            pile.1.max(y + part.mask.height()),
+        plate.paint(&way.part, gap, at.0.cast_signed(), at.1.cast_signed());
+        laid.pile = (
+            laid.pile.0.max(at.0 + way.part.mask.width()),
+            laid.pile.1.max(at.1 + way.part.mask.height()),
         );
-        packed.push(Packed {
-            index,
-            turns,
-            part,
-            at: (x, y),
-        });
+        laid.packed.push(Packed { index, way, at });
     }
-    (packed, left_out, pile)
+    laid
 }
 
-/// `footprint` as it stands or, piling, turned a quarter where that covers other cells,
-/// whichever scores better, with whether it turned and its corner cell.
-fn fit(
-    footprint: &Footprint,
+/// Whichever of `ways` scores best where it fits, the first of equals, and its corner cell.
+fn fit<'a>(
+    ways: &'a [Way],
     plate: &Occupied,
     room: (Cells, usize),
-    (pile, packing): (Cells, Packing),
-) -> Option<(Footprint, bool, Cells)> {
-    let turned = (packing == Packing::Pile)
-        .then(|| footprint.quarter_turned())
-        .filter(|turned| turned.mask != footprint.mask || turned.supports != footprint.supports);
-    let still = best_fit(footprint, plate, room, (pile, packing)).map(|fit| (fit, false));
-    let turned_fit = (turned.as_ref())
-        .and_then(|part| best_fit(part, plate, room, (pile, packing)))
-        .map(|fit| (fit, true));
-    let ((at, _), turns) =
-        (still.into_iter().chain(turned_fit)).min_by_key(|((_, score), _)| *score)?;
-    let part = if turns { turned? } else { footprint.clone() };
-    Some((part, turns, at))
+    piling: (Cells, Packing),
+) -> Option<(&'a Way, Cells)> {
+    (ways.iter())
+        .filter_map(|way| best_fit(&way.part, plate, room, piling).map(|fit| (way, fit)))
+        .min_by_key(|(_, (_, score))| *score)
+        .map(|(way, (at, _))| (way, at))
 }
 
 /// A cell, or a count of cells across and deep.
@@ -266,15 +354,6 @@ type Cells = (usize, usize);
 /// How a place for a part ranks, least first: the area of the pile it leaves, then its row
 /// and column.
 type PileScore = (usize, usize, usize);
-
-/// A footprint packing laid down into the corner: which it was, whether turned, and its corner
-/// cell. The pile moves to the middle once, as a part laid there first splits the plate.
-struct Packed {
-    index: usize,
-    turns: bool,
-    part: Footprint,
-    at: (usize, usize),
-}
 
 /// Of the leftmost free cell in each row, the one leaving the smallest pile, or by rows the
 /// first; rows past the pile's top only grow it (`docs/design/arranging.md`).

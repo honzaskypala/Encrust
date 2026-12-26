@@ -2,11 +2,11 @@
 //! built to the next wider size, or given a neighbour at the widest (ADR 0422).
 
 use core_analysis::{Cured, Load, Tip, TipLoads, cure};
-use core_geometry::{Buckets, Bvh, Mesh, Ray, Scalar, Vec3};
+use core_geometry::{Buckets, Bvh, Mesh, Ray, Scalar, Vec3, turns};
 use core_raster::{Grey, PixelPitch, RasterSettings, Rasterizer, ScanlineRasterizer, Shading};
 use core_slicer::Sliced;
 use core_supports::{Blocked, Need, Reason};
-use printer_profiles::AUTO_SIZES;
+use printer_profiles::{AUTO_SIZES, SupportProfile};
 use rayon::prelude::*;
 
 use crate::error::EngineError;
@@ -25,6 +25,11 @@ pub(crate) const NEIGHBOUR_SPACINGS: Scalar = 0.5;
 pub(crate) const AROUND: [[Scalar; 2]; 4] = [[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]];
 /// How near a contact already standing a neighbour may not seat, in its reach: that spot is held.
 pub(crate) const TAKEN_SHARE: Scalar = 0.5;
+
+/// How many ways round a seat an edge is looked for: the nearest is found within 2% of its reach.
+const EDGE_WAYS: usize = 16;
+/// The steepest rise over run of an underside that still counts as going on.
+const EDGE_STEEPNESS: Scalar = 2.0;
 
 /// What strengthening changed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -45,6 +50,8 @@ pub struct Underside<'a> {
     pub surface: &'a Mesh,
     pub bvh: &'a Bvh,
     pub blocked: Option<&'a Blocked>,
+    /// How far in from an edge the middle of a tip added is wanted, mm; nought for anywhere.
+    pub edge_mm: Scalar,
 }
 
 /// Strengthens each of `needs` keeping under [`WANTED_MARGIN`] once built to `plan`, with
@@ -73,7 +80,7 @@ pub fn strengthen(
         let tips: Vec<Tip> = needs
             .iter()
             .map(|need| tip(need.contact, table_radius(&table, plan.group_of(need))))
-            .chain(held.iter().map(|at| tip(*at, placing.surface_radius_mm())))
+            .chain(held.iter().map(|at| tip(*at, placing.held_radius_mm())))
             .collect();
         let Some(loads) = carried(
             model.stack,
@@ -156,11 +163,9 @@ fn tip(at: Vec3, radius_mm: f32) -> Tip {
     }
 }
 
-pub(crate) fn table_radius(table: &[printer_profiles::SupportProfile], group: u16) -> f32 {
+pub(crate) fn table_radius(table: &[SupportProfile], group: u16) -> f32 {
     let at = usize::from(group).min(table.len().saturating_sub(1));
-    table
-        .get(at)
-        .map_or(0.0, printer_profiles::SupportProfile::surface_radius_mm)
+    table.get(at).map_or(0.0, SupportProfile::held_radius_mm)
 }
 
 /// The height a tip is worst at, where it keeps under the wanted margin.
@@ -180,8 +185,8 @@ pub(crate) fn heavier(plan: &SupportPlan, need: &Need) -> bool {
     }
     let size = need.size_in(auto);
     let table = plan.table();
-    let tip_mm = |at: usize| table.get(at).map(|profile| profile.tip.contact_diameter_mm);
-    size + 1 < AUTO_SIZES && tip_mm(size + 1) > tip_mm(size)
+    let held_mm = |at: usize| table.get(at).map(SupportProfile::held_radius_mm);
+    size + 1 < AUTO_SIZES && held_mm(size + 1) > held_mm(size)
 }
 
 /// The lowest underside `reach_mm` round `tip`, free and held by none of `taken`, seated no
@@ -199,7 +204,9 @@ pub(crate) fn neighbour(
             let from = tip + Vec3::new(x * reach_mm, y * reach_mm, -reach_mm);
             seat_over(model, from, worst_z_mm, (reach_mm * TAKEN_SHARE, taken))
         })
-        .min_by(|a, b| a.z.total_cmp(&b.z))
+        .map(|seat| (beside_edge(model, seat), seat))
+        .min_by(|(a_near, a), (b_near, b)| a_near.cmp(b_near).then(a.z.total_cmp(&b.z)))
+        .map(|(_, seat)| seat)
 }
 
 /// The downward face straight above `from`, no higher than `top_z_mm`, free, and with none
@@ -210,16 +217,33 @@ pub(crate) fn seat_over(
     top_z_mm: f32,
     (held_mm, taken): (Scalar, &Buckets<Vec3>),
 ) -> Option<Vec3> {
-    let hit = model.bvh.raycast(&Ray::new(from, Vec3::Z))?;
-    let faces_down = model.surface.triangle(hit.face)?.normal_unnormalized().z < 0.0;
-    let point = from + Vec3::Z * hit.t;
+    let point = underside_over(model, from)?;
     let free = model
         .blocked
         .is_none_or(|blocked| !blocked.covers(point, 0.0));
     let held = taken
         .around(point.truncate())
         .any(|other| other.distance(point) < held_mm);
-    (faces_down && free && !held && point.z <= top_z_mm).then_some(point)
+    (free && !held && point.z <= top_z_mm).then_some(point)
+}
+
+/// The first face straight above `from`, where it looks down.
+fn underside_over(model: Underside<'_>, from: Vec3) -> Option<Vec3> {
+    let hit = model.bvh.raycast(&Ray::new(from, Vec3::Z))?;
+    let faces_down = model.surface.triangle(hit.face)?.normal_unnormalized().z < 0.0;
+    faces_down.then_some(from + Vec3::Z * hit.t)
+}
+
+/// Whether the underside `seat` lies on ends within the model's `edge_mm` of it: a slope goes on
+/// past it by no more than [`EDGE_STEEPNESS`] up or down, an edge drops out of that.
+pub(crate) fn beside_edge(model: Underside<'_>, seat: Vec3) -> bool {
+    let edge_mm = model.edge_mm;
+    let rise_mm = edge_mm * EDGE_STEEPNESS;
+    edge_mm > 0.0
+        && turns(EDGE_WAYS).any(|turn| {
+            let from = seat + (turn * edge_mm).extend(-rise_mm);
+            underside_over(model, from).is_none_or(|on| on.z > seat.z + rise_mm)
+        })
 }
 
 /// An unmirrored panel from the plate's corner out past `x_mm`, `y_mm`, so its millimetres

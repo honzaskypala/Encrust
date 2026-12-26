@@ -2,7 +2,7 @@ use core_geometry::{Mesh, Scalar, Transform, Vec2};
 
 /// Cells of a mask, one bit each, packed into 64-bit words a row at a time. Words make testing a
 /// part against the plate an `and` of a few words a row.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Mask {
     words: Vec<u64>,
     width: usize,

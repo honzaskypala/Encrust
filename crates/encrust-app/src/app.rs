@@ -107,6 +107,7 @@ impl SlicerApp {
         prefs.restore_panels(&cc.egui_ctx);
         app.machine.report.offer_crash();
         app.machine.autosave = crate::autosave::Autosave::start();
+        app.view.season = crate::season::Season::now();
         // A copy to restore is offered over the plate, which the start page would hide.
         app.view.options.started |= app.machine.autosave.offered().is_some();
         project::mark_saved(&mut app.window());

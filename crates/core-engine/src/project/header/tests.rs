@@ -13,29 +13,31 @@ const PRINT_SETTINGS_KEPT: u32 = 6;
 /// The last format whose array kept a gap, which release 0.10 required.
 const ARRAY_GAP_KEPT: u32 = 7;
 
+/// The last format whose sphere tips had no neck of their own, nor supports an edge offset
+/// (ADR 0525, 0527).
+const NO_NECK: u32 = 9;
+
 /// The manifest of a plate of one model as written, for a test to age or advance.
 fn written() -> serde_json::Value {
     let saved = project(1);
     serde_json::to_value(Stamped::new(&saved.manifest)).expect("a manifest serialises")
 }
 
-/// The manifest as a release of format `found` wrote it: one printer and resin for the
-/// project and each plate a name, and before format 8 `version` alone.
+/// The manifest as a release of format `found` wrote it: up to format 8 one printer and resin
+/// for the project and each plate a name, and before format 8 `version` alone.
 fn aged(found: u32) -> serde_json::Value {
     let saved = project(1);
     let mut older = written();
     older["version"] = found.into();
     older["min_reader"] = found.into();
-    let (printer, resin) = saved.manifest.machine_of(0);
-    older["printer"] = serde_json::json!(printer);
-    older["resin"] = serde_json::json!(resin);
-    let names: Vec<&str> = saved
-        .manifest
-        .plates
-        .iter()
-        .map(|plate| plate.name.as_str())
-        .collect();
-    older["plates"] = serde_json::json!(names);
+    if found <= ONE_MACHINE {
+        let (printer, resin) = saved.manifest.machine_of(0);
+        older["printer"] = serde_json::json!(printer);
+        older["resin"] = serde_json::json!(resin);
+        let plates = saved.manifest.plates.iter();
+        let names: Vec<&str> = plates.map(|plate| plate.name.as_str()).collect();
+        older["plates"] = serde_json::json!(names);
+    }
     if found < 8 {
         let header = older.as_object_mut().expect("a manifest is a JSON object");
         header.remove("min_reader");
@@ -172,6 +174,39 @@ fn every_plate_of_a_format_8_file_prints_on_the_projects_machine() {
         "the second plate is on it too"
     );
     assert_eq!(back.manifest.plates[1].name, "Small parts");
+}
+
+#[test]
+fn a_format_9_files_support_profiles_state_no_neck() {
+    let mut older = aged(NO_NECK);
+    let groups = older["supports"]["groups"].as_array_mut();
+    for group in groups.expect("the groups are a list") {
+        let tip = group["profile"]["tip"].as_object_mut();
+        tip.expect("a tip is an object").remove("neck_diameter_mm");
+    }
+
+    let back = opened(&older).expect("a release 0.11 file reads");
+    assert!(!back.manifest.supports.groups.is_empty());
+    assert_eq!(back.manifest.supports, project(1).manifest.supports);
+}
+
+#[test]
+fn a_format_9_files_support_profiles_keep_no_edge_offset() {
+    let mut older = aged(NO_NECK);
+    let groups = older["supports"]["groups"].as_array_mut();
+    for group in groups.expect("the groups are a list") {
+        let profile = group["profile"].as_object_mut();
+        let stated = profile
+            .expect("a profile is an object")
+            .remove("edge_offset_mm");
+        assert!(stated.is_some(), "this build states the offset");
+    }
+
+    let back = opened(&older).expect("a release 0.11 file reads");
+    assert!(!back.manifest.supports.groups.is_empty());
+    for group in &back.manifest.supports.groups {
+        assert_eq!(group.profile.edge_offset_mm, 0.0);
+    }
 }
 
 #[test]

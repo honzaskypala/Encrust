@@ -5,6 +5,7 @@ use crate::ui::{Segment, Segmented, describe, nested, switch};
 use printer_profiles::ranges::support as limits;
 use printer_profiles::{
     Branching, ContactShape, Grid, PlatformShape, Raft, RaftShape, RaftStyle, SupportProfile,
+    TipSegment,
 };
 
 /// The contact with the model and the cone that widens out of it.
@@ -28,6 +29,9 @@ pub(super) fn top(ui: &mut egui::Ui, profile: &mut SupportProfile, saved: Option
         FINE_STEP,
         limits::CONTACT_DIAMETER,
     );
+    if tip.shape == ContactShape::Sphere {
+        neck(ui, tip, saved);
+    }
     mm(
         ui,
         &tr!("support-bite"),
@@ -47,13 +51,33 @@ pub(super) fn top(ui: &mut egui::Ui, profile: &mut SupportProfile, saved: Option
     );
 }
 
+/// How wide a sphere tip's cone leaves its ball. Half the contact is what a profile that
+/// states no neck has, so a neck put back there is unstated again.
+fn neck(ui: &mut egui::Ui, tip: &mut TipSegment, saved: Option<&SupportProfile>) {
+    let was_mm = 2.0 * tip.neck_radius_mm();
+    let mut neck_mm = was_mm;
+    mm(
+        ui,
+        &tr!("support-neck"),
+        was(saved, |p| 2.0 * p.tip.neck_radius_mm()),
+        &mut neck_mm,
+        FINE_STEP,
+        limits::CONTACT_DIAMETER,
+    );
+    if neck_mm != was_mm {
+        let stated = 2.0 * neck_mm != tip.contact_diameter_mm;
+        tip.neck_diameter_mm = stated.then_some(neck_mm);
+    }
+    describe(ui, &tr!("support-neck-help"));
+}
+
 /// The column itself, the widest its trunk grows, and the air it keeps from the model.
 pub(super) fn main(
     ui: &mut egui::Ui,
     profile: &mut SupportProfile,
     saved: Option<&SupportProfile>,
 ) {
-    describe(ui, &tr!("support-body-help"));
+    describe(ui, &tr!("support-body-widths-help"));
     mm(
         ui,
         &tr!("support-diameter"),

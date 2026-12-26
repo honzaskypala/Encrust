@@ -35,6 +35,9 @@ pub use egui_phosphor::regular::{
 /// The view tools' supports button off whole: tips alone, or contacts and their way.
 pub use egui_phosphor::regular::{PUSH_PIN as SUPPORT_CONTACTS, TRIANGLE as SUPPORT_TIPS};
 
+/// The start page's decorations, on or off.
+pub use egui_phosphor::regular::SNOWFLAKE as DECORATIONS;
+
 /// A stage message that is neither a failure nor a warning.
 pub use egui_phosphor::regular::INFO;
 

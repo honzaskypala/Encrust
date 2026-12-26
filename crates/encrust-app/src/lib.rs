@@ -57,6 +57,7 @@ mod repair;
 mod report;
 mod samples;
 mod scene;
+mod season;
 mod settings;
 mod shortcuts;
 mod sliced;

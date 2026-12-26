@@ -44,6 +44,10 @@ pub struct SupportProfile {
     /// follows the face's angle, never under `contact_spacing_mm` (`docs/decisions/0324`).
     #[serde(default = "default_steep_contact_spacing_mm")]
     pub steep_contact_spacing_mm: f32,
+    /// How far a tip's rim is kept from the outline of the layer it holds, mm, past the whole tip
+    /// lying on it: automatic placement only, where there is room (`docs/decisions/0527`).
+    #[serde(default)]
+    pub edge_offset_mm: f32,
     /// How much clear air a support's body keeps between itself and the model,
     /// millimetres. Anything closer than this cures onto the part.
     #[serde(default = "default_clearance_mm")]
@@ -109,12 +113,26 @@ fn default_steep_contact_spacing_mm() -> f32 {
     3.3
 }
 
+/// How deep a ball that only touches a face is joined to it, millimetres: the layer it ends in
+/// cures into the one over it, whatever the bite says.
+const CURED_THROUGH_MM: f32 = 0.05;
+
 /// The lowest density that still means anything. Below it the spacing runs away.
 pub const MIN_DENSITY: f32 = *ranges::support::DENSITY.start();
 
 /// The closest two contacts are ever put, millimetres: under this they are one contact on any
 /// panel Encrust writes for.
 pub const MIN_CONTACT_SPACING_MM: f32 = *ranges::support::CONTACT_SPACING.start();
+
+/// How far apart supports stand on a flat underside, mm, `density` taken in.
+fn spacing_of(contact_spacing_mm: f32, density: f32) -> f32 {
+    contact_spacing_mm.max(MIN_CONTACT_SPACING_MM) / density.max(MIN_DENSITY).sqrt()
+}
+
+/// The widest edge offset a profile placing by these takes, mm; see `docs/decisions/0527`.
+pub(crate) fn edge_offset_limit(contact_spacing_mm: f32, density: f32) -> f32 {
+    spacing_of(contact_spacing_mm, density) / 2.0
+}
 
 /// The angle resin holds up on its own before a surface starts to sag, the default every
 /// slicer ships.
@@ -154,6 +172,7 @@ impl SupportProfile {
             max_overhang_deg: default_max_overhang_deg(),
             contact_spacing_mm: default_contact_spacing_mm(),
             steep_contact_spacing_mm: default_steep_contact_spacing_mm(),
+            edge_offset_mm: 0.0,
             clearance_mm: default_clearance_mm(),
             tip: TipSegment::default(),
             top: TopSegment::default(),
@@ -180,7 +199,13 @@ impl SupportProfile {
 
     /// How far apart supports stand on a flat underside, millimetres, density taken in.
     pub fn spacing_mm(&self) -> f32 {
-        self.contact_spacing_mm.max(MIN_CONTACT_SPACING_MM) / self.density.max(MIN_DENSITY).sqrt()
+        spacing_of(self.contact_spacing_mm, self.density)
+    }
+
+    /// The widest `edge_offset_mm` this profile takes, millimetres: half its spacing, past which
+    /// the corners and rims a peel starts at are held by nothing near them.
+    pub fn edge_offset_limit_mm(&self) -> f32 {
+        edge_offset_limit(self.contact_spacing_mm, self.density)
     }
 
     /// The tip's radius where it crosses the model's surface, millimetres: what the peel
@@ -195,6 +220,30 @@ impl SupportProfile {
             }
             ContactShape::Sphere => contact,
         }
+    }
+
+    /// The tip's radius at its narrowest from the model's surface out to the pillar,
+    /// millimetres: where it tears. See `docs/decisions/0525`.
+    pub fn held_radius_mm(&self) -> f32 {
+        let tip_mm = match self.tip.shape {
+            ContactShape::Plane => self.surface_radius_mm(),
+            ContactShape::Sphere => self.sphere_held_mm(),
+        };
+        tip_mm.min(self.pillar_radius_mm())
+    }
+
+    /// The narrower of a sphere tip's neck and the face's cut through its ball, radius in mm.
+    fn sphere_held_mm(&self) -> f32 {
+        let contact = self.contact_radius_mm();
+        let bite = self.tip.contact_depth_mm.max(CURED_THROUGH_MM);
+        let (out, neck) = self.tip.ball_circle(bite, 1.0);
+        if out < 0.0 {
+            // The ball and its neck are inside the part, so the face cuts the cone.
+            let share = -out / (self.top.length_mm - out).max(1e-3);
+            return (self.pillar_radius_mm() - neck).mul_add(share, neck);
+        }
+        let sunk = bite.min(contact);
+        neck.min((sunk * (2.0 * contact - sunk)).sqrt())
     }
 
     pub fn base_radius_mm(&self) -> f32 {

@@ -264,11 +264,13 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0240](0240-braces-follow-a-gabriel-graph-and-a-lone-trunk-leans-in.md) | Tie trunks along a Gabriel graph, and lean a lone trunk into reach | Accepted; amended by 0250 |
 | [0241](0241-a-raft-covers-the-part-and-comes-in-three-styles.md) | Draw a raft around the part by a margin in millimetres, in one of three styles | Accepted; amended by 0266 |
 | [0242](0242-a-trunk-is-a-cone-sized-by-its-height-and-load.md) | Make a trunk a cone sized by its height and load, and no brace wider than it | Accepted |
-| [0243](0243-a-tip-is-a-plane-or-a-sphere-and-a-plane-bites-by-moving-in.md) | Offer a plane or a sphere tip, and bite a plane tip by pushing it in | Accepted; amended by 0323, 0339 |
+| [0243](0243-a-tip-is-a-plane-or-a-sphere-and-a-plane-bites-by-moving-in.md) | Offer a plane or a sphere tip, and bite a plane tip by pushing it in | Accepted; amended by 0323, 0339, 0525 |
+| [0525](0525-a-sphere-tip-has-a-neck-of-its-own.md) | Give a sphere tip a neck of its own, and read a tip's strength at its narrowest | Accepted |
 | [0244](0244-a-press-on-a-support-carries-it-and-the-aim-has-slack.md) | Carry a support by the press that picks it, and give the aim slack | Accepted; amended by 0435, 0510 |
 | [0323](0323-presets-differ-in-thickness-and-a-tip-meets-the-surface.md) | Ship presets that differ mostly in thickness, place densely, and let a tip meet the surface | Accepted; amended by 0424, 0447 |
 | [0447](0447-medium-and-heavy-space-their-contacts-by-what-a-tip-holds.md) | Space Medium's contacts 3.5 mm apart and Heavy's 4.5 mm, by what a tip holds | Accepted |
 | [0324](0324-contact-spacing-follows-the-angle-of-the-face.md) | Space contacts by the angle of the face they hold | Accepted |
+| [0527](0527-an-edge-offset-keeps-automatic-tips-off-a-faces-edges.md) | Keep automatic tips off a face's edges by an offset that narrow places give up | Accepted |
 | [0325](0325-an-automatic-profile-sizes-each-support-by-what-it-holds.md) | Size each support by what it holds, through an automatic profile over groups | Accepted; amended by 0422, 0423, 0468 |
 | [0326](0326-a-step-and-a-gentle-slope-are-held-by-shapes-of-their-own.md) | Size a step by the resin it puts out, and steady a part sparsely on its gentle slopes | Accepted; amended by 0422, 0424 |
 | [0422](0422-placement-is-strengthened-where-a-tip-carries-too-much.md) | Strengthen automatic placement where a tip carries too much, on tips no thinner than 0.30 mm | Accepted; amended by 0469 |
@@ -279,7 +281,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0426](0426-sweep-a-head-from-past-its-seat.md) | Sweep a head, and test a drawn tip, from past the seat its rim finds | Accepted |
 | [0427](0427-a-part-near-the-plate-stands-on-a-short-head.md) | Stand a part near the plate on a short head, and fillet a trunk at its own width | Accepted |
 | [0428](0428-no-branch-is-led-back-and-a-dragged-trunk-stands-upright.md) | Lead no branch back the way it came, and stand a dragged trunk upright | Accepted |
-| [0429](0429-a-support-with-no-room-turns-its-head-or-steps-along-its-face.md) | Turn a head or step a contact along its face before a support is left out, and say why | Accepted |
+| [0429](0429-a-support-with-no-room-turns-its-head-or-steps-along-its-face.md) | Turn a head or step a contact along its face before a support is left out, and say why | Accepted; continued by 0528 |
+| [0528](0528-a-head-keeps-the-clearance-of-its-profile.md) | Keep a profile's clearance round the head too, and say where it does not fit | Accepted |
 | [0430](0430-a-merge-joint-stands-as-high-as-its-branches-are-long-and-holds-three.md) | Stand a merge's joint as high as its branches are long, and hang three branches at most | Accepted |
 | [0431](0431-a-support-standing-on-another-goes-with-it.md) | A support standing on another goes where that one is carried | Proposed |
 | [0432](0432-a-part-stands-two-millimetres-up-on-pads-bevelled-at-forty-five-degrees.md) | Lift a part 2 mm, on pads bevelled at forty-five degrees | Proposed |
@@ -413,8 +416,9 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0343](0343-a-proof-stands-supports-to-the-plan-the-window-builds-them-to.md) | A proof stands supports to the plan the window builds them to, automatic sizing included | Accepted |
 | [0088](0088-the-plate-is-packed-as-a-bitmap.md) | The plate is packed as a bitmap into the corner, and the block centred | Accepted; amended by 0256, 0488 |
 | [0256](0256-a-footprint-carries-the-supports-and-the-raft.md) | Pack a model with its supports and its raft | Accepted; amended by 0488 |
-| [0488](0488-a-model-lands-on-free-room-and-arrange-scores-its-places.md) | Land a model on free room, keep the plugs laid, and let Arrange score its places | Accepted; amended by 0490 |
+| [0488](0488-a-model-lands-on-free-room-and-arrange-scores-its-places.md) | Land a model on free room, keep the plugs laid, and let Arrange score its places | Accepted; amended by 0490, 0526 |
 | [0489](0489-every-front-end-places-models-by-one-core-call.md) | Place models by one core call from the window, the command line and the agents | Accepted |
+| [0526](0526-arrange-tries-near-orders-before-leaving-a-model-out.md) | Try near orders and every quarter turn before leaving a model out | Accepted |
 | [0490](0490-a-project-keeps-what-its-plugs-were-cut-for.md) | Keep what a model's plugs were cut for in the project, and keep them in the core | Accepted |
 | [0392](0392-models-meeting-on-the-plate.md) | Warn of models that meet on the plate, by their faces and by winding, and of supports past it | Proposed; amended by 0472, 0501, 0502 |
 | [0472](0472-bodies-meet-where-they-share-room.md) | Take two bodies to meet only where they share room | Proposed |
@@ -610,7 +614,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0519](0519-a-setting-has-one-range-and-a-point-one-model.md) | A setting has one range, and a point names a place on its model | Accepted |
 | [0520](0520-a-profile-file-is-read-as-strictly-as-a-flag.md) | A profile file is read as strictly as a flag | Accepted |
 | [0521](0521-import-stitches-seams.md) | Import stitches seams | Accepted |
-| [0525](0525-a-repair-keeps-the-supports-its-surface-still-holds.md) | A repair keeps the supports whose surface it leaves | Proposed |
+| [0529](0529-a-repair-keeps-the-supports-its-surface-still-holds.md) | A repair keeps the supports whose surface it leaves | Proposed |
 
 ### Replaced outright
 

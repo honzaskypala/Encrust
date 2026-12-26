@@ -90,7 +90,7 @@ pub fn read(supported: &Supported, layer_mm: f32, neck_mpa: f32) -> Result<Tips>
     let standing = shape::standing(supported);
     let radii: Vec<f32> = standing
         .iter()
-        .map(|&at| supported.profile_of(at).surface_radius_mm())
+        .map(|&at| supported.profile_of(at).held_radius_mm())
         .collect();
     let springs = springs(supported)?;
     let seats: Vec<Tip> = standing

@@ -120,10 +120,10 @@ bite of nought half the ball is in the part, and the face cuts it in a circle of
 contact's width however the head leans. Its pole is held to half the wall, the centre
 coming back out where the ball would reach further (ADR 0339). The tip a trunk standing on
 the part ends in is rounded the same way, and so is each end of a small pillar, to its own
-diameter whatever the tip shape (ADR 0340). `sphere` is a
-ball with its upper pole `bite_mm` in — more material inside the model, so a firmer hold;
-its rings run past the contact and rings never climb, so the neck is shorter than
-`top.length_mm`.
+diameter whatever the tip shape (ADR 0340). `sphere` is a ball with its upper pole
+`bite_mm` in, a firmer hold, down to the neck its cone leaves it by, `tip.neck_diameter_mm`
+or half the contact: `r + √(r² − n²) − bite` out of the face for radii `r` and `n`. The
+narrower of the neck and the face's cut through the ball holds it (ADR 0525).
 
 **Feet.** `bottom.shape` sets the ring's side count and whether it tapers upward:
 `cylinder` (`facets`, no), `cone` (`facets`, to 45% of the rim), `prism` (6),
@@ -356,13 +356,8 @@ at 13/18 of the spacing, under 3.2 mm² at 15/18, and at the spacing itself abov
 keeping three quarters of its own spacing clear. An automatic profile takes the two areas
 from its own `island_area_mm2`. It hangs on the film alone, with no edge of a part to steady it.
 
-**Clear of the edge.** A head centred on the layer's outline is half off the surface it
-holds: its nearest face is the wall above the edge, so the tip leans out and cures onto
-that wall. Every sample is therefore taken `edge_inset_mm` in from the outline of the
-*layer* — the head's radius and one cell — which leaves the side a ledge is carried along
-alone, since material lies on both sides of it. Where a piece is further than twice the
-inset from any such room, it is narrower than a head and is sampled on its own cells as
-before; a contact that cannot stand clear is still better than none.
+**Clear of the edge.** No contact is centred on its layer's outline: each stands in by the head's
+radius and a cell, and by the profile's edge offset where there is room: [Edge inset](edge-inset.md).
 
 **Three to stand on.** A part held at one or two places is held and still rocks on the
 peel. Placement counts the supports under each piece and what it grew out of, and once
@@ -499,8 +494,8 @@ rays: its axis and eight on the ring (ADR 0077). A foot on the plate is tested f
 middle out instead, 32 rays across the plate at three heights, so a toe standing inside
 it is found too (ADR 0327, 0492). A first hit on a back face is a body that set off inside
 the solid, which a forward ray otherwise reports as clear air out to the far wall. Where a
-body belongs in the surface it is exempt: the head at a tip is swept on its own (ADR
-0339), the top of a trunk under it bare, and a landing stops the beam `(radius + clearance) · tan(slope)` above the
+body belongs in the surface it is exempt: the head at a tip is swept on its own and keeps its [air](support-air.md) (ADR
+0339, 0528), the top of a trunk under it bare, and a landing stops the beam `(radius + clearance) · tan(slope)` above the
 face, which is where the beam already reaches it. A face leaning more than 45 degrees from
 horizontal is not a landing: there is nothing under a foot on it.
 

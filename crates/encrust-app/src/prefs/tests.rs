@@ -257,6 +257,7 @@ fn a_file_written_before_the_general_page_opens_on_the_start_page() {
     assert!(read.general.start_page);
     assert!(!read.general.invert_zoom);
     assert!(!read.general.reduce_motion);
+    assert!(read.general.decorations);
     assert_eq!(
         read.general.appearance,
         Appearance::System,
@@ -273,6 +274,7 @@ fn how_the_window_behaves_survives_the_round_trip() {
         file_name: "{model}_{layer}um".to_owned(),
         language: Some(crate::i18n::Language::Russian),
         reduce_motion: true,
+        decorations: false,
         appearance: Appearance::Light,
         autosave: false,
         interface_scale_percent: 125,

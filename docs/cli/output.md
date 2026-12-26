@@ -29,6 +29,8 @@ its lift, or an exposure the file's format rounds.
 `no_room_for` counts touches the model, and
 `supports.no_room_why` why, in the same order: `head-blocked` (its head would run into the
 model), `faces-up` (it sits on a face looking up) or `no-ground` (nothing in reach to stand on).
+`supports.under_clearance` counts the supports standing nearer the model beside them than their
+profile's `clearance_mm`, and `supports.under_clearance_at_mm` lists where each touches the model.
 `cured.clipped_layers`, present only when some did, counts the layers that ran past the panel
 and were cut off their masks. `estimate`'s `stages_s` gives the seconds each stage took,
 summed by stage — `import:read`, `edit:hollow`, `edit:kept` for edits answered from what a

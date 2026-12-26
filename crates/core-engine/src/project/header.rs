@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::{Manifest, ProjectError, manifest_text};
 
 /// The format this build writes and reads up to.
-pub const VERSION: u32 = 9;
+pub const VERSION: u32 = 10;
 
 /// The oldest format whose reader opens what this build writes. Raised only when an older
 /// reader would misread it; see `docs/formats/encrust-project.md`.

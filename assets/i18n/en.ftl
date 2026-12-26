@@ -748,6 +748,11 @@ supports-lost-no-ground =
         [one] { $count } support has nothing to stand on
        *[other] { $count } supports have nothing to stand on
     }
+supports-under-clearance =
+    { $count ->
+        [one] { $count } support stands nearer the model than its clearance
+       *[other] { $count } supports stand nearer the model than their clearance
+    }
 supports-drop-preset =
     { $count ->
         [one] Remove { $name } and its { $count } support
@@ -1446,6 +1451,8 @@ menu-show = Show
 
 support-contact = Contact
 support-bite = Bite
+# How wide a sphere tip is where its cone leaves the ball.
+support-neck = Neck
 support-length = Length
 support-diameter = Diameter
 support-clearance = Clearance
@@ -1469,6 +1476,7 @@ support-overhang = Overhang
 support-contact-spacing = Contact spacing
 support-steep-contact-spacing = Spacing on steep faces
 support-density = Density
+support-edge-offset = Edge offset
 support-group-top = Top
 support-group-pillar = Pillar
 support-group-bottom = Bottom
@@ -1494,8 +1502,9 @@ support-no-branching = Every tip stands on a column of its own.
 support-no-grid = Trunks stand where the tips merge, wherever that is.
 support-no-raft = The feet stand straight on the plate.
 support-no-bracing = Every trunk stands on its own.
-support-tip-help = The only part that touches the model. A wider contact holds better but leaves a bigger mark; the bite sinks it in so it does not tear off mid-print. Length is the cone from the tip to the column, and a sphere grips a heavy overhang harder than a plane.
-support-body-help = Diameter is how thick the column is: thicker is stiffer and takes more resin. Clearance is the air the column keeps from the model, so it never cures onto the part. Trunk cap is the widest a trunk may grow at its base.
+support-tip-help = The only part that touches the model. A wider contact holds better but leaves a bigger mark; the bite sinks it in so it does not tear off mid-print. Length is the cone from the tip to the column.
+support-neck-help = The neck is where the cone leaves the sphere. It is usually the narrowest place of the tip, so the tip breaks there first: a wider neck holds better, and the mark on the model stays the same.
+support-body-widths-help = Diameter is how thick the column is: thicker is stiffer and takes more resin. Clearance is the air a support, tip included, keeps from every surface beside it, so it does not cure onto the part. Where there is no room for that much air, the support stands nearer, and the tooltip of the Grow button says how many do. Trunk cap is the widest a trunk may grow at its base.
 support-foot-help = The foot holds the support to the plate. Wider and thicker grips harder and is harder to take off; Tapered and Skate leave an edge a scraper gets under. Flare is how wide the column spreads before it meets the foot.
 support-branching-help = Nearby tips merge into shared trunks, like a tree: fewer columns, less resin and fewer marks on the plate. A wider branch angle merges more but leans the branches further; tips farther apart than Merge within keep columns of their own.
 support-grid-help = Every trunk stands on a node of a square grid on the plate, each tip leaning to its nearest node at 45 degrees and the tips of one node sharing one trunk. The forest comes out regular, braces evenly and cuts away in rows. A tip no node can take stands as it would without the grid.
@@ -1503,6 +1512,7 @@ support-grid-spacing = Spacing
 support-raft-help = A slab the supports stand on instead of the plate: it spreads the peel over one footprint and comes off in one piece. Grid sucks less on the plate, Connected joins a pad under each foot. Margin is how far it reaches past the model, and a sloped wall grips harder yet still pries off.
 support-bracing-help = Struts that tie tall trunks together so they do not sway when a layer peels. Span is the widest gap they bridge; First at and Every set the height of the first one and the step between them. Up each pair the top and bottom zones take a few levels and the middle fills the rest: a zigzag is one strut a level, a cross is two. A tall trunk left free at the top gets buttresses: a pair once it stands Pair above its highest brace, one once it stands One above its second.
 support-held-up-help = Overhang is how far a surface may lean from vertical before it gets supports: 90° is a ceiling, and a lower number supports more. Contact spacing is the distance between tips under a face looking straight down, and spacing on steep faces is the distance under one leaning just past the overhang angle; between them it follows the angle. Density multiplies how many go down: 1 is what Encrust reckons is enough.
+support-edge-offset-help = Edge offset keeps automatic tips this much further from the edges of a face, so an edge does not chip when the supports come off. A part too narrow for that still gets tips, as far in as they fit. It goes up to half the contact spacing, density included.
 support-lift-help = How high the model stands off the plate. Supports need room under it, and the first layers stick to the plate hardest, so a part printed straight on it is hard to free.
 support-raft = Raft under the feet
 support-raft-skates = Skates
@@ -2479,6 +2489,9 @@ updates-release-page = Release page
 ## panels/start.rs
 
 start-title = Start a plate
+# The button in the page's corner, for the snow and the string of lights together.
+start-decorations-off = Turn off the decorations
+start-decorations-on = Turn on the decorations
 start-setup = { $machine } · { $resin } · { $layer } µm
 start-zone = Open a model or a project
 start-drop-here = Drop a model or a project

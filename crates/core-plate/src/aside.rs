@@ -31,12 +31,8 @@ pub(crate) fn set_aside(
         low_mm: low,
         high_mm: Vec2::new(taken + width + gap, low.y + depth),
     };
-    let flush = ArrangeSettings {
-        margin_mm: 0.0,
-        ..*settings
-    };
     let footprints: Vec<&Footprint> = aside.iter().map(|(_, footprint)| *footprint).collect();
-    let placed = place_within(standing, &footprints, strip, &flush);
+    let placed = place_within(standing, &footprints, strip, &settings.flush());
     (placed.placed.into_iter())
         .map(|one| Placed {
             index: aside[one.index].0,

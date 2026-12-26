@@ -1,4 +1,4 @@
-# 0525. A repair keeps the supports whose surface it leaves
+# 0529. A repair keeps the supports whose surface it leaves
 
 - **Status:** Proposed
 - **Date:** 2026-12-25
@@ -22,8 +22,9 @@ for the window, the command line and the server alike, for Repair and for change
 - Grown trees always grow again, against the new mesh.
 - A frozen tree stays as shaped, unless the new surface runs into it where the old did not, or
   its foot stood on surface that is gone; then its tips go back to growth, and are counted.
-- The raft's lift, the holes in it and the resin the supports were made on stay with them; a model left bare comes
-  down by the raft. Painted patches name faces of the old mesh and go, as before.
+- The raft's lift, the holes in it and the resin the supports were made on stay with them; a
+  model left bare, or bare already but still up, comes down by the raft
+  (`core_document::carry_supports`, for the window and the document). Painted patches name faces of the old mesh and go, as before.
 
 A relief, a cut and a label keep taking the supports off.
 

@@ -1,0 +1,395 @@
+format 10 after release 0.11.0
+AnycubicExtension::pwmx
+Array.columns: u32
+Array.rows: u32
+AutoProfile.contact_spacing_mm: f32
+AutoProfile.density: f32
+AutoProfile.edge_offset_mm: f32
+AutoProfile.island_area_mm2: [f32; 2]
+AutoProfile.max_overhang_deg: f32
+AutoProfile.name: string
+AutoProfile.shapes: [string; 3]
+AutoProfile.share_mm3: [f32; 2]
+AutoProfile.steady_area_mm2: f32
+AutoProfile.steady_lean_deg: f32
+AutoProfile.steady_shape: string
+AutoProfile.steady_spacing_mm: f32
+AutoProfile.steep_contact_spacing_mm: f32
+AutoProfile.step_height_mm: [f32; 3]
+AutoProfile.step_lean_deg: f32
+AutoProfile.step_volume_mm3: [f32; 3]
+AutoSizing.on: bool
+AutoSizing.profile: AutoProfile
+Axis::x
+Axis::y
+Axis::z
+Ball.clearance_mm: f32
+Ball.diameter_mm: f32
+Ball.grip_pct: f32
+Ball.swing_deg: f32
+Blocker.core_mm: f32
+Blocker.from: [f32; 3]
+Blocker.radius_mm: f32
+Blocker.to: [f32; 3]
+Blocker.wall_mm: f32
+BottomSegment.lower_diameter_mm: f32
+BottomSegment.platform_diameter_mm: f32
+BottomSegment.platform_thickness_mm: f32
+BottomSegment.shape: PlatformShape
+BracePattern::cross
+BracePattern::zigzag
+BraceZone.levels: u32
+BraceZone.pattern: BracePattern
+Bracing.bottom: BraceZone
+Bracing.buttress: Buttress
+Bracing.diameter_mm: f32
+Bracing.enabled: bool
+Bracing.max_spacing_mm: f32
+Bracing.middle: BracePattern
+Bracing.rise_mm: f32
+Bracing.start_height_mm: f32
+Bracing.top: BraceZone
+Branching.enabled: bool
+Branching.max_angle_deg: f32
+Branching.max_merge_distance_mm: f32
+Branching.max_strut_length_mm: f32
+Branching.max_tips_per_trunk: u32
+Branching.max_trunk_diameter_mm: f32
+Branching.trunk_exponent: f32
+BuiltCavity.cavity_faces: Range
+BuiltCavity.cavity_mm3: f32
+BuiltCavity.coarsened: bool
+BuiltCavity.scale: [f32; 3]
+BuiltCavity.stretched: [f32; 9]?
+BuiltCavity.voxel_mm: f32
+BuiltCavity.wall: Cavity
+Buttress.enabled: bool
+Buttress.one_above_mm: f32
+Buttress.pair_above_mm: f32
+Cavity.infill: StoredInfill?
+Cavity.mode: HollowMode
+Cavity.open_toward: [f32; 3]?
+Cavity.precision: f32
+Cavity.solid_under_mm: f32?
+Cavity.thickness_mm: f32
+Channel.diameter_mm: f32
+Channel.points: [[f32; 3]]
+Channel.shape: HoleShape
+Channel.turn_deg: f32
+ContactShape::plane
+ContactShape::sphere
+CutState.axis: Axis
+CutState.brush_radius_mm: f32
+CutState.height_mm: f32
+CutState.joints: Joints
+CutState.keep: Keep
+CutState.line: LineSettings
+CutState.parts: PartSettings
+CutState.precision: PartsPrecision
+CutState.tilt_deg: [f32; 2]
+Dovetail.clearance_mm: f32
+Dovetail.depth_mm: f32
+Dovetail.direction_deg: f32
+Dovetail.flank_deg: f32
+Dovetail.width_mm: f32
+DrainHole.at: [f32; 3]
+DrainHole.axis: [f32; 3]
+DrainHole.depth_mm: f32
+DrainHole.diameter_mm: f32
+DrainHole.kind: HoleKind
+DrainHole.lift_mm: f32
+DrainHole.shape: HoleShape
+DrainHole.taper: f32
+DrainHole.turn_deg: f32
+DrainState.depth_mm: f32
+DrainState.diameter_mm: f32
+DrainState.plug_gap_mm: f32
+DrainState.plugs: bool
+DrainState.shape: HoleShape
+DrainState.taper: f32
+DrainState.turn_deg: f32
+Drift.fit_mm: f32
+Drift.hole_mm: f32
+FillProfiles.inside: string?
+FillProfiles.rim: string?
+Frustum.pegs: Pegs
+Frustum.taper_deg: f32
+Grid.enabled: bool
+Grid.spacing_mm: f32
+Group.link: Link?
+Group.name: string
+Group.profile: SupportProfile
+HoleKind::at-depth
+HoleKind::drain
+HoleKind::support
+HoleKind::walled
+HoleShape::polygon.sides: u8
+HoleShape::round
+HollowMode::external
+HollowMode::internal
+HollowState.infill: StoredInfill
+HollowState.infill_on: bool
+HollowState.mode: HollowMode
+HollowState.open_floor: bool
+HollowState.precision: f32
+HollowState.solid_under_mm: f32?
+HollowState.thickness_mm: f32
+InfillPattern::concentric
+InfillPattern::grid
+InfillPattern::hive
+InfillPattern::random
+InfillPattern::scaffold
+IslandSpacing.area_mm2: [f32; 2]
+IslandSpacing.share: [f32; 3]
+JointKind::ball
+JointKind::dovetail
+JointKind::dowels
+JointKind::frustum
+JointKind::key
+JointKind::magnets
+JointKind::pins
+JointKind::rod
+Joints.at: [[f32; 3]]
+Joints.ball: Ball
+Joints.dovetail: Dovetail
+Joints.drift: Drift
+Joints.flipped: bool
+Joints.frustum: Frustum
+Joints.key: Key
+Joints.kind: JointKind?
+Joints.magnets: Magnets
+Joints.pegs: Pegs
+Joints.rod: Rod
+Keep::above
+Keep::below
+Keep::both
+Key.clearance_mm: f32
+Key.height_mm: f32
+Key.width_mm: f32
+Landing.base: [f32; 3]
+Landing.in_plate: bool
+Landing.on_model: bool
+Landing.on_support: bool
+Landing.pad_cut: PadCut?
+Landing.pad_offset: [f32; 2]
+LineSettings.through: bool
+Link.base: SupportProfile
+Link.id: string
+Magnets.clearance_mm: f32
+Magnets.diameter_mm: f32
+Magnets.per_piece: u32
+Magnets.thickness_mm: f32
+Manifest.active_plate: u32
+Manifest.array: Array
+Manifest.cut: CutState
+Manifest.drain: DrainState
+Manifest.hollow: HollowState
+Manifest.next_id: u64?
+Manifest.objects: [ObjectState]
+Manifest.plates: [PlateEntry]
+Manifest.slicing: SlicingState
+Manifest.supports: SupportState
+MeshDiagnostics.boundary_edges: u64
+MeshDiagnostics.degenerate_faces: u64
+MeshDiagnostics.duplicate_faces: u64
+MeshDiagnostics.euler_characteristic: i64
+MeshDiagnostics.faces: u64
+MeshDiagnostics.holes: u64
+MeshDiagnostics.non_manifold_edges: u64
+MeshDiagnostics.shells: u64
+MeshDiagnostics.unbalanced_edges: u64
+MeshDiagnostics.unreferenced_vertices: u64
+MeshDiagnostics.vertices: u64
+MiddleSegment.diameter_mm: f32
+ObjectHollowState.blockers: [Blocker]
+ObjectHollowState.built: BuiltCavity?
+ObjectHollowState.channels: [Channel]
+ObjectHollowState.drains: [DrainHole]
+ObjectHollowState.drilled: SavedDrilled?
+ObjectState.hollow: ObjectHollowState
+ObjectState.id: u64
+ObjectState.lift_mm: f32?
+ObjectState.name: string
+ObjectState.own_drain: OwnDrain?
+ObjectState.own_hollow: HollowState?
+ObjectState.own_raft: Raft?
+ObjectState.own_supports: [OwnSupportState]
+ObjectState.plate: u32
+ObjectState.plug_of: u32?
+ObjectState.plugs_laid: PlugsLaid?
+ObjectState.relief_painted: Stored
+ObjectState.roles: [PieceRole]
+ObjectState.shown_painted: Stored
+ObjectState.summary: Summary
+ObjectState.supports: ObjectSupportState
+ObjectState.transform: Transform
+ObjectState.visible: bool
+ObjectSupportState.blocked: Stored
+ObjectSupportState.frozen: [SupportTree]
+ObjectSupportState.grown: [SupportTree]
+ObjectSupportState.made_on: SupportsMadeOn?
+ObjectSupportState.painted: Stored
+ObjectSupportState.points: [SupportPoint]
+ObjectSupportState.raft_lift_mm: f32
+Orientation.flipped_faces: u64
+Orientation.inverted_shells: u64
+Orientation.orientable: bool
+OutputFormat::anycubic.extension: AnycubicExtension
+OutputFormat::anycubic.revision: PhotonRevision
+OutputFormat::cbddlp
+OutputFormat::crmaslice
+OutputFormat::ctb-encrypted
+OutputFormat::ctb4
+OutputFormat::ctb5
+OutputFormat::cws
+OutputFormat::cxdlp3
+OutputFormat::cxdlp4
+OutputFormat::cxline
+OutputFormat::fdg
+OutputFormat::goo
+OutputFormat::goo5
+OutputFormat::photon
+OutputFormat::photons
+OutputFormat::phz
+OutputFormat::prz
+OutputFormat::pwsz.extension: PwszExtension
+OutputFormat::sl1
+OutputFormat::sl1s
+OutputFormat::svgx
+OutputFormat::zip
+OwnDrain.plug_gap_mm: f32
+OwnSupportState.group: u16
+OwnSupportState.profile: SupportProfile
+PadCut.reach_mm: [f32; 16]
+PartSettings.smallest_mm3: f32
+PartsPrecision::high
+PartsPrecision::low
+PartsPrecision::middle
+Pegs.auto_size: bool
+Pegs.clearance_mm: f32
+Pegs.diameter_mm: f32
+Pegs.keyed: bool
+Pegs.length_mm: f32
+Pegs.per_piece: u32
+Pegs.profile: Profile
+Pegs.rotation_deg: f32
+PhotonRevision::v1
+PieceRole::dowel: u64
+PieceRole::lower
+PieceRole::part: u64
+PieceRole::plug: u64
+PieceRole::upper
+PlateEntry.name: string
+PlateEntry.printer: string?
+PlateEntry.resin: string?
+PlateEntry.send_to: string?
+PlatformShape::cone
+PlatformShape::cube
+PlatformShape::cylinder
+PlatformShape::prism
+PlatformShape::skate
+PlugsLaid.gap_mm: f32
+PlugsLaid.holes: [DrainHole]
+PlugsLaid.unplugged: [DrainHole]
+PlugsLaid.wall_mm: f32?
+Profile::d
+Profile::hexagon
+Profile::round
+Profile::square
+Profile::triangle
+ProjectSettings.border_offset_mm: f32
+ProjectSettings.border_spacing_mm: f32?
+ProjectSettings.infill_offset_mm: f32
+ProjectSettings.infill_spacing_mm: f32?
+ProjectSettings.pattern: InfillPattern
+ProjectSettings.second_border_mm: f32?
+PwszExtension::pwsz
+Raft.enabled: bool
+Raft.margin_mm: f32
+Raft.shape: RaftShape
+Raft.slope_deg: f32
+Raft.style: RaftStyle
+Raft.thickness_mm: f32
+RaftShape::hull
+RaftShape::rectangle
+RaftStyle::connected
+RaftStyle::grid
+RaftStyle::skates
+Range.end: u64
+Range.start: u64
+Rod.clearance_mm: f32
+Rod.depth_mm: f32
+Rod.diameter_mm: f32
+Rod.per_piece: u32
+SavedDrilled.cavity: Range?
+SavedDrilled.made_of: string
+SlicingState.format: OutputFormat
+SlicingState.hanging_passes: u32
+SlicingState.remove_islands: bool
+SmallPillar.diameter_mm: f32
+SmallPillar.enabled: bool
+SmallPillar.lower_depth_mm: f32
+SmallPillar.max_length_mm: f32
+SmallPillar.upper_depth_mm: f32
+Stored.words: [u64]
+StoredInfill.cell_mm: f32
+StoredInfill.density: f32
+StoredInfill.pattern: InfillPattern
+StoredInfill.size_mm: a second name
+StoredInfill.wall_mm: f32?
+Summary.diagnostics: MeshDiagnostics
+Summary.faces_removed: u64
+Summary.orientation: Orientation
+Summary.seams_stitched: u64
+Summary.vertices_merged: u64
+SupportPoint.contact: [f32; 3]
+SupportPoint.group: u16
+SupportProfile.bottom: BottomSegment
+SupportProfile.bracing: Bracing
+SupportProfile.branching: Branching
+SupportProfile.clearance_mm: f32
+SupportProfile.contact_spacing_mm: f32
+SupportProfile.density: f32
+SupportProfile.edge_offset_mm: f32
+SupportProfile.facets: u32
+SupportProfile.grid: Grid
+SupportProfile.islands: IslandSpacing
+SupportProfile.land_on_model: bool
+SupportProfile.max_overhang_deg: f32
+SupportProfile.middle: MiddleSegment
+SupportProfile.name: string
+SupportProfile.raft: Raft
+SupportProfile.small_pillar: SmallPillar
+SupportProfile.steep_contact_spacing_mm: f32
+SupportProfile.tip: TipSegment
+SupportProfile.top: TopSegment
+SupportProfile.z_lift_mm: f32
+SupportState.active: u16
+SupportState.brush_radius_mm: f32
+SupportState.fill: ProjectSettings
+SupportState.fill_profiles: FillProfiles
+SupportState.flood_angle_deg: f32
+SupportState.groups: [Group]
+SupportState.inline_spacing_mm: f32
+SupportState.raft: Raft?
+SupportState.sizing: AutoSizing?
+SupportTree.group: u16
+SupportTree.landing: Landing
+SupportTree.nodes: [TreeNode]
+SupportTree.root: u64
+SupportsMadeOn.resin: string
+SupportsMadeOn.supports: u64
+TipSegment.contact_depth_mm: f32
+TipSegment.contact_diameter_mm: f32
+TipSegment.neck_diameter_mm: f32?
+TipSegment.shape: ContactShape
+TopSegment.length_mm: f32
+Transform.rotation: [f32; 4]
+Transform.scale: [f32; 3]
+Transform.stretch: [f32; 9]
+Transform.translation: [f32; 3]
+TreeNode.head: u16?
+TreeNode.parent: u64?
+TreeNode.point: u64?
+TreeNode.position: [f32; 3]
+TreeNode.radius_mm: f32

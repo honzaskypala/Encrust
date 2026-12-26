@@ -76,6 +76,11 @@ Part of [what Encrust can do](../features.md).
   Slicing every plate at once fills it for each plate, its own number and first model; a name
   typed over the proposal is kept for all, each plate's name after it.
 - **Reduce motion** in Settings → Appearance stops every animation in the window.
+- **Winter on the start page:** in December and January, where winters are snowy by the
+  computer's time zone, snow falls and settles on the tiles. Drag it to roll a snowball, and
+  carry, stack or throw the ball; one that lands hard breaks back into snow. What lies there
+  stays until the page is left. From 20 December to 8 January a string of lights hangs under
+  the top bar, everywhere. The snowflake at the bottom right turns both off, and stays so.
 - **Interface size** in Settings → Appearance draws text, panels and buttons from 75 to 200 %
   of the system's size, kept between runs; `⌘ =` / `Ctrl =` and `⌘ -` / `Ctrl -` step it from
   anywhere, a text box too, `⌘ 0` / `Ctrl 0` returns to 100 %. A screen too small for the window at a size
