@@ -97,7 +97,7 @@ fn sprung_tips(
     (placed, profiles): (&Placed, Profiles),
 ) -> Vec<Tip> {
     let table = plan.table();
-    let held_radius_mm = plan.placing().surface_radius_mm();
+    let held_radius_mm = plan.placing().held_radius_mm();
     let points: Vec<SupportPoint> = needs
         .iter()
         .map(|need| SupportPoint {

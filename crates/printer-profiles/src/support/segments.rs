@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ContactShape {
-    /// A ball at the tip. More contact area, so a firmer hold on a heavy overhang, at
-    /// the cost of a wider mark to sand off.
+    /// A ball at the tip, wide inside the model and held by the neck under it; see
+    /// `docs/decisions/0525`.
     Sphere,
     /// A flat disc, the whole tip pushed its bite into the surface; see
     /// `docs/decisions/0243`.
@@ -23,6 +23,37 @@ pub struct TipSegment {
     /// How far the tip sinks into the model, millimetres. Zero meets the surface and
     /// relies on the layer above curing into it; see `docs/decisions/0323`.
     pub contact_depth_mm: f32,
+    /// Diameter a sphere tip's cone leaves its ball with, millimetres; unstated, half the
+    /// contact. A plane has none; see `docs/decisions/0525`.
+    #[serde(default)]
+    pub neck_diameter_mm: Option<f32>,
+}
+
+impl TipSegment {
+    /// Radius a sphere tip's cone leaves its ball with, millimetres, never past the ball's own.
+    pub fn neck_radius_mm(&self) -> f32 {
+        let contact_mm = self.contact_diameter_mm / 2.0;
+        self.neck_diameter_mm
+            .map_or(contact_mm / 2.0, |neck_mm| neck_mm / 2.0)
+            .min(contact_mm)
+    }
+
+    /// Makes a tip thinner than `across_mm` that wide, a sphere's neck with its ball.
+    pub fn widen_to(&mut self, across_mm: f32) {
+        self.contact_diameter_mm = self.contact_diameter_mm.max(across_mm);
+        if self.shape == ContactShape::Sphere && 2.0 * self.neck_radius_mm() < across_mm {
+            self.neck_diameter_mm = Some(across_mm);
+        }
+    }
+
+    /// A circle of a sphere tip sunk `bite_mm`: how far out of the model and how wide, mm.
+    /// `share` runs from nought at the ball's top to one at the neck.
+    pub fn ball_circle(&self, bite_mm: f32, share: f32) -> (f32, f32) {
+        let contact_mm = self.contact_diameter_mm / 2.0;
+        let neck = std::f32::consts::PI - (self.neck_radius_mm() / contact_mm).asin();
+        let (sin, cos) = (neck * share).sin_cos();
+        (contact_mm.mul_add(1.0 - cos, -bite_mm), contact_mm * sin)
+    }
 }
 
 /// What a profile that names no tip meets the model with: the field's 0.4 mm plane
@@ -33,6 +64,7 @@ impl Default for TipSegment {
             shape: ContactShape::Plane,
             contact_diameter_mm: 0.4,
             contact_depth_mm: 0.2,
+            neck_diameter_mm: None,
         }
     }
 }

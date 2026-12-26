@@ -264,7 +264,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0240](0240-braces-follow-a-gabriel-graph-and-a-lone-trunk-leans-in.md) | Tie trunks along a Gabriel graph, and lean a lone trunk into reach | Accepted; amended by 0250 |
 | [0241](0241-a-raft-covers-the-part-and-comes-in-three-styles.md) | Draw a raft around the part by a margin in millimetres, in one of three styles | Accepted; amended by 0266 |
 | [0242](0242-a-trunk-is-a-cone-sized-by-its-height-and-load.md) | Make a trunk a cone sized by its height and load, and no brace wider than it | Accepted |
-| [0243](0243-a-tip-is-a-plane-or-a-sphere-and-a-plane-bites-by-moving-in.md) | Offer a plane or a sphere tip, and bite a plane tip by pushing it in | Accepted; amended by 0323, 0339 |
+| [0243](0243-a-tip-is-a-plane-or-a-sphere-and-a-plane-bites-by-moving-in.md) | Offer a plane or a sphere tip, and bite a plane tip by pushing it in | Accepted; amended by 0323, 0339, 0525 |
+| [0525](0525-a-sphere-tip-has-a-neck-of-its-own.md) | Give a sphere tip a neck of its own, and read a tip's strength at its narrowest | Accepted |
 | [0244](0244-a-press-on-a-support-carries-it-and-the-aim-has-slack.md) | Carry a support by the press that picks it, and give the aim slack | Accepted; amended by 0435, 0510 |
 | [0323](0323-presets-differ-in-thickness-and-a-tip-meets-the-surface.md) | Ship presets that differ mostly in thickness, place densely, and let a tip meet the surface | Accepted; amended by 0424, 0447 |
 | [0447](0447-medium-and-heavy-space-their-contacts-by-what-a-tip-holds.md) | Space Medium's contacts 3.5 mm apart and Heavy's 4.5 mm, by what a tip holds | Accepted |

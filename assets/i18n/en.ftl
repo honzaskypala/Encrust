@@ -1446,6 +1446,8 @@ menu-show = Show
 
 support-contact = Contact
 support-bite = Bite
+# How wide a sphere tip is where its cone leaves the ball.
+support-neck = Neck
 support-length = Length
 support-diameter = Diameter
 support-clearance = Clearance
@@ -1494,7 +1496,8 @@ support-no-branching = Every tip stands on a column of its own.
 support-no-grid = Trunks stand where the tips merge, wherever that is.
 support-no-raft = The feet stand straight on the plate.
 support-no-bracing = Every trunk stands on its own.
-support-tip-help = The only part that touches the model. A wider contact holds better but leaves a bigger mark; the bite sinks it in so it does not tear off mid-print. Length is the cone from the tip to the column, and a sphere grips a heavy overhang harder than a plane.
+support-tip-help = The only part that touches the model. A wider contact holds better but leaves a bigger mark; the bite sinks it in so it does not tear off mid-print. Length is the cone from the tip to the column.
+support-neck-help = The neck is where the cone leaves the sphere. It is usually the narrowest place of the tip, so the tip breaks there first: a wider neck holds better, and the mark on the model stays the same.
 support-body-help = Diameter is how thick the column is: thicker is stiffer and takes more resin. Clearance is the air the column keeps from the model, so it never cures onto the part. Trunk cap is the widest a trunk may grow at its base.
 support-foot-help = The foot holds the support to the plate. Wider and thicker grips harder and is harder to take off; Tapered and Skate leave an edge a scraper gets under. Flare is how wide the column spreads before it meets the foot.
 support-branching-help = Nearby tips merge into shared trunks, like a tree: fewer columns, less resin and fewer marks on the plate. A wider branch angle merges more but leans the branches further; tips farther apart than Merge within keep columns of their own.

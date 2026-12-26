@@ -151,10 +151,10 @@ pub(super) fn tip(profile: &SupportProfile) -> Vec<Station> {
         }
         ContactShape::Sphere => {
             let mut stations = vec![station(-bite, 0.0, Part::Tip)];
-            for step in 1..BALL_STEPS {
-                let angle = std::f32::consts::PI * step as f32 / BALL_STEPS as f32;
-                let x = contact.mul_add(1.0 - angle.cos(), -bite);
-                stations.push(station(x, contact * angle.sin(), Part::Tip));
+            for step in 1..=BALL_STEPS {
+                let share = step as f32 / BALL_STEPS as f32;
+                let (x, half) = profile.tip.ball_circle(bite, share);
+                stations.push(station(x, half, Part::Tip));
             }
             let last = stations.last().map_or(0.0, |station| station.x);
             stations.push(station(length.max(last), pillar, Part::Body));

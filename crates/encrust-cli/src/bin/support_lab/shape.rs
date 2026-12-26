@@ -86,7 +86,7 @@ pub struct Shape {
     pub load_p90_mm2: f32,
     /// What the lattice gives one tip, square millimetres: the spacing squared.
     pub design_mm2: f32,
-    /// The section of one tip where it meets the part, square millimetres.
+    /// The section one tip holds by, square millimetres.
     pub tip_mm2: f32,
     /// How much of what a tip holds it carries, flat and leaning underside each against
     /// its own limit: past 1 it tears.
@@ -138,24 +138,26 @@ pub fn read(
     let spacing = profile.spacing_mm();
     let standing = standing(supported);
     let tips: Vec<Vec3> = standing.iter().map(|&at| supported.contacts[at]).collect();
-    let section =
-        |profile: &SupportProfile| std::f32::consts::PI * profile.surface_radius_mm().powi(2);
+    let disc_mm2 = |radius_mm: Scalar| std::f32::consts::PI * radius_mm.powi(2);
     let sections: Vec<Scalar> = standing
         .iter()
-        .map(|&at| section(supported.profile_of(at)))
+        .map(|&at| disc_mm2(supported.profile_of(at).held_radius_mm()))
         .collect();
+    let scars = standing
+        .iter()
+        .map(|&at| disc_mm2(supported.profile_of(at).surface_radius_mm()));
     let bvh = Bvh::build(&supported.model);
     let mut shape = Shape {
         contacts: supported.contacts.len(),
         standing: tips.len(),
         trees: supported.trees.len(),
         model_ml: signed_volume(&supported.model).abs() / 1000.0,
-        scar_mm2: sections.iter().sum(),
+        scar_mm2: scars.sum(),
         design_mm2: spacing * spacing,
-        tip_mm2: section(profile),
+        tip_mm2: disc_mm2(profile.held_radius_mm()),
         weak_tips: standing
             .iter()
-            .filter(|&&at| supported.profile_of(at).tip.contact_diameter_mm < limits.min_tip_mm)
+            .filter(|&&at| 2.0 * supported.profile_of(at).held_radius_mm() < limits.min_tip_mm)
             .count(),
         ..Shape::default()
     };

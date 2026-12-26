@@ -218,7 +218,7 @@ fn asked(args: &Args, catalogue: &Catalogue) -> Result<Vec<(String, SupportPlan)
     if let Some(floor_mm) = args.tip_floor_mm {
         for (_, plan) in &mut asked {
             for profile in plan.profiles_mut() {
-                profile.tip.contact_diameter_mm = profile.tip.contact_diameter_mm.max(floor_mm);
+                profile.tip.widen_to(floor_mm);
             }
         }
     }

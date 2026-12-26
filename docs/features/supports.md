@@ -205,6 +205,9 @@ Part of [what Encrust can do](../features.md).
 ## What a profile lets you shape
 - **Tip:** a plane or a sphere contact, with its diameter, contact spacing, how deep it
   bites into the part (nought centres the tip's rounded end on the surface), and clearance.
+  A sphere also has a neck, how wide its cone leaves the ball: wider holds better and leaves
+  the same mark. Every strength the supports are judged by is read where the tip is narrowest,
+  for a sphere usually its neck.
 - **Body:** diameter, overhang angle, branch angle, branching on or off, merge distance,
   longest strut, tips per trunk, maximum length, standing on the model on or off.
 - **Small pillar:** a separate thin shape for short supports from the part to the part.

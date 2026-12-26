@@ -57,7 +57,12 @@ pub(super) fn tip_figures(painter: &Painter, view: &View, profile: &SupportProfi
     let length_y = view.lane(reach, 2);
     let from = pos2(view.x(start), length_y);
     dimension(painter, from, pos2(view.x(end), length_y), &mm(length));
-    let bite_y = view.lane(reach, -1);
+    // A sphere's neck takes the row nearer the tip, so its leader never crosses the bite's; the
+    // gap keeps the two figures, one right over the other, from pushing each other off.
+    let bite_y = match profile.tip.shape {
+        ContactShape::Plane => view.lane(reach, -1),
+        ContactShape::Sphere => view.lane(reach, -2) + ARROW,
+    };
     dimension(
         painter,
         pos2(view.x(-sunk), bite_y),
@@ -66,6 +71,19 @@ pub(super) fn tip_figures(painter: &Painter, view: &View, profile: &SupportProfi
     );
     let beside = pos2(view.x(0.0) + ARROW * 3.0, bite_y);
     text(painter, beside, Align2::LEFT_CENTER, &mm(bite));
+    if profile.tip.shape == ContactShape::Sphere {
+        neck_figure(painter, view, profile, reach);
+    }
+}
+
+/// How wide the cone leaves the ball, its figure right under the tip.
+fn neck_figure(painter: &Painter, view: &View, profile: &SupportProfile, reach: f32) {
+    let (out_mm, neck_mm) = profile.tip.ball_circle(profile.tip.contact_depth_mm, 1.0);
+    let x = view.x(out_mm);
+    let below = (pos2(x, view.lane(reach, -1)), Align2::CENTER_CENTER);
+    let label = diameter(2.0 * neck_mm);
+    let centre = pos2(x, view.origin.y);
+    across(painter, centre, view.len(neck_mm), &label, None, below);
 }
 
 /// Where a sphere tip is widest, millimetres along: its centre.

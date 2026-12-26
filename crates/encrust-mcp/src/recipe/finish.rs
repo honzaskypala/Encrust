@@ -132,7 +132,9 @@ pub enum HoleKind {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Supports {
     /// `auto`, a support profile `list_profiles` names (`light`, `medium`, `heavy`, …), or the
-    /// absolute path of a support profile TOML.
+    /// absolute path of a support profile TOML, as `encrust profiles show medium` prints one to
+    /// edit: its `[tip]` takes `shape` (`plane` or `sphere`), `contact_diameter_mm`,
+    /// `contact_depth_mm` and a sphere's `neck_diameter_mm`, half the contact when left out.
     pub profile: String,
     /// Stands the model this high off the plate, mm, room for supports under it, as `--lift`.
     #[serde(default, skip_serializing_if = "Option::is_none")]

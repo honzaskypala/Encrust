@@ -97,6 +97,7 @@ pub fn profile() -> SupportProfile {
         tip: TipSegment {
             shape: ContactShape::Plane,
             contact_diameter_mm: 0.4,
+            neck_diameter_mm: None,
             contact_depth_mm: 0.2,
         },
         top: TopSegment { length_mm: 2.0 },
