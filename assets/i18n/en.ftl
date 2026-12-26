@@ -2484,6 +2484,9 @@ updates-release-page = Release page
 ## panels/start.rs
 
 start-title = Start a plate
+# The button in the page's corner, for the snow and the string of lights together.
+start-decorations-off = Turn off the decorations
+start-decorations-on = Turn on the decorations
 start-setup = { $machine } · { $resin } · { $layer } µm
 start-zone = Open a model or a project
 start-drop-here = Drop a model or a project

@@ -162,6 +162,8 @@ pub struct General {
     pub language: Option<Language>,
     /// Whether nothing in the window animates.
     pub reduce_motion: bool,
+    /// Whether the start page is decorated in its season, with snow and lights.
+    pub decorations: bool,
     /// Whether the window is light, dark, or follows the system.
     pub appearance: Appearance,
     /// Whether an unsaved plate is copied aside, to be restored after a run that did not close.
@@ -203,6 +205,7 @@ impl Default for General {
             file_name: core_engine::DEFAULT_TEMPLATE.to_owned(),
             language: None,
             reduce_motion: false,
+            decorations: true,
             appearance: Appearance::System,
             autosave: true,
             interface_scale_percent: crate::interface_scale::SYSTEM_PERCENT,

@@ -2491,6 +2491,8 @@ updates-release-page = Страница релиза
 ## panels/start.rs
 
 start-title = Новая платформа
+start-decorations-off = Выключить украшения
+start-decorations-on = Включить украшения
 start-setup = { $machine } · { $resin } · { $layer } мкм
 start-zone = Откройте модель или проект
 start-drop-here = Перетащите модель или проект

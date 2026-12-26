@@ -23,6 +23,7 @@ another**, that is an ADR and belongs in `docs/decisions/`.
 | [ui-design-system.md](ui-design-system.md) | The Encrust tokens, motion, the widget set, its states and glyphs |
 | [ui-standards.md](ui-standards.md) | How every panel is built: text, units, undo, what is remembered |
 | [touch-bar.md](touch-bar.md) | What stands in place of the hint bar under fingers |
+| [snow.md](snow.md) | The start page's snow and lights: when they come, how snow lies, rolls and breaks |
 | [ui-screens.md](ui-screens.md) | Where every part of every screen stands, and how big it is |
 | [distance-queries.md](distance-queries.md) | The nearest point on a mesh, and the winding number that signs it |
 | [surface-path.md](surface-path.md) | The shortest walk over a surface between two of its points |

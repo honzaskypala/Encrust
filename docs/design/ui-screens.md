@@ -306,13 +306,13 @@ Every window over the plate, Settings and the sheets among them, is laid out in
 Under the top bar, padded 48 × 140 (the sides give way down to one tile's width): *Start a
 plate* at 26 and the machine without its maker, resin and layer height under it; the drop zone, a 1.5 point dashed `line` box rounded 12 with a 52 square of
 the drop glyph on `accent_wash`, its words, and Open a model (primary) and Open a project at
-its right; then Recent / Test prints as a `Segmented` 220 wide and, on Recent with
-anything in it, Clear the list at its right; then tiles of at least 180 on `panel` ringed in
-`hairline` (`line` under the pointer), a 120 picture over the name, when and kind. A test
-print kept in the repository, never in a browser, comes first and says Download for its
-kind until fetched; while it comes, a `progress_bar` inset 12 runs along the picture's foot
-and the kind is its percentage, or Downloading while the size is unknown; fetched, it says
-STL and opens like the rest.
+its right; then Recent / Test prints as a `Segmented` 220 wide and, on Recent with anything in
+it, Clear the list at its right; then tiles of at least 180 on `panel` ringed in `hairline`
+(`line` under the pointer), a 120 picture over the name, when and kind. A test print kept in
+the repository, never in a browser, comes first, its kind Download until fetched; while it
+comes, a `progress_bar` inset 12 runs along the picture's foot and the kind is its percentage,
+or Downloading while the size is unknown; fetched, it says STL and opens like the rest. In season
+snow lies on the zone and tiles and lights hang from the top bar, a snowflake `icon_toggle` at the bottom right for both: [`snow.md`](snow.md).
 
 ## A small window
 
