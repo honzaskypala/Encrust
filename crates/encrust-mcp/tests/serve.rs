@@ -1405,6 +1405,26 @@ async fn a_jobs_steps_are_kept_as_a_recipe_of_the_users_and_one_that_would_not_r
 }
 
 #[tokio::test]
+async fn a_recipe_of_a_job_whose_model_is_gone_is_refused_with_the_reason() {
+    let dir = scratch("save-recipe-gone");
+    let (model, client) = cube_and_server(&dir).await;
+    let job = start(&client, &model).await;
+    // As a revision made on a window's plate, whose check names no steps.
+    let steps = dir.join("jobs").join(&job).join("1.recipe.toml");
+    fs::remove_file(steps).expect("the first check named its steps");
+    fs::remove_file(&model).expect("the model was written");
+    let saving = json!({"job": job, "name": "Gone"});
+    let refused = call(&client, "save_recipe", saving).await;
+    let said = answer_text(&refused);
+    assert!(failed(&refused), "{said}");
+    assert!(
+        said.contains("the check that names the steps failed"),
+        "{said}"
+    );
+    client.cancel().await.expect("the server stops");
+}
+
+#[tokio::test]
 async fn a_project_the_window_saved_is_checked_drawn_written_and_shaped() {
     let dir = scratch("project");
     let client = serve(&encrust(), &dir.join("jobs")).await;

@@ -43,13 +43,13 @@ pub fn run(batch: &Batch, chosen: &Chosen, watch: &Watch) -> Result<Summary> {
     let outputs = outputs_for(&models, batch, chosen)?;
     let out_dir = batch.output;
     let path = out_dir.join("batch.json");
-    let read = FilesRead::of(&models);
+    let read = FilesRead::of(models.iter().chain(batch.job.files_read()));
     let loops = batch.job.model.parts_loops_out.as_ref();
     for output in (outputs.iter())
         .flat_map(|named| [&named.file, &named.report])
         .chain([&path])
     {
-        refuse_twice(output, loops)?;
+        refuse_twice(output, batch.job)?;
         read.refuse_output(output)?;
     }
     loops.map_or(Ok(()), |loops| read.refuse_output(loops))?;

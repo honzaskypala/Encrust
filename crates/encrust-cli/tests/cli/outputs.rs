@@ -276,6 +276,27 @@ fn an_output_never_takes_the_place_of_a_file_its_run_reads() {
     refused(&args, "read from", (&model, &before));
 }
 
+#[test]
+fn an_output_never_takes_the_place_of_a_file_its_job_is_read_from() {
+    let model = write_box_stl("outputs-over-job", 10.0, 12, 0);
+    let copied = |from: std::path::PathBuf, name: &str| {
+        let to = output_file(name);
+        fs::copy(from, &to).expect("a writable temp");
+        to
+    };
+    let panel = copied(test_panel(), "outputs-over-job-panel.toml");
+    let resin = copied(test_resin(), "outputs-over-job-resin.toml");
+    let edits = output_file("outputs-over-job-edits.json");
+    fs::write(&edits, "[]").expect("a writable temp");
+    let machine = ["--profile", text(&panel), "-m", text(&resin)];
+    for file in [&panel, &resin, &edits] {
+        let before = fs::read(file).expect("the file was written");
+        let run = ["estimate", text(&model), "--edits", text(&edits)];
+        let args = [&run[..], &machine, &["--recipe-out", text(file)]].concat();
+        refused(&args, "read from", (file, &before));
+    }
+}
+
 /// A link at `link` to `file`, in the place of one a run before left.
 #[cfg(unix)]
 fn link_to(file: &Path, link: std::path::PathBuf) -> std::path::PathBuf {

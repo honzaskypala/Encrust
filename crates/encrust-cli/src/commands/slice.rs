@@ -8,7 +8,7 @@ use crate::args::JobArgs;
 use crate::batch::{ModelReport, PlateReport};
 use crate::commands::GlobalArgs;
 use crate::exit::{Exit, Stop};
-use crate::outputs::{FilesRead, refuse_twice};
+use crate::outputs::{FilesRead, refuse_same, refuse_twice};
 use crate::pipeline::{Outcome, Watch, slice_staged};
 use crate::sliced_file::refuse_unknown_container;
 use crate::stage::Staged;
@@ -81,24 +81,28 @@ impl PlateArgs {
                 dir.display()
             );
         }
-        (job.model.parts_loops_out.iter()).try_for_each(|loops| self.refuse_read(loops))
+        let Some(loops) = &job.model.parts_loops_out else {
+            return Ok(());
+        };
+        refuse_same(loops, "--project-out", &job.edits.project_out)?;
+        self.refuse_read(loops, job)
     }
 
-    /// Refuses `output` where it is one of the files the plate is read from, a project, or the
-    /// file `job` writes its loops to: what a run makes of a model never takes the model's place.
+    /// Refuses `output` where it is a file the run reads, a project, or a file `job` writes
+    /// beside it: what a run makes of a model never takes the model's place.
     pub fn refuse_writing_over(&self, output: &Path, job: &JobArgs) -> Result<()> {
-        refuse_twice(output, job.model.parts_loops_out.as_ref())?;
-        self.refuse_read(output)
+        refuse_twice(output, job)?;
+        self.refuse_read(output, job)
     }
 
-    fn refuse_read(&self, output: &Path) -> Result<()> {
+    fn refuse_read(&self, output: &Path, job: &JobArgs) -> Result<()> {
         let mut read = self.inputs.clone();
         for file in &self.inputs {
             if stage::describes_a_plate(file) && !stage::describes_a_project(file) {
                 read.extend(plate_file::model_paths(file)?);
             }
         }
-        FilesRead::of(&read).refuse_output(output)
+        FilesRead::of(read.iter().chain(job.files_read())).refuse_output(output)
     }
 
     /// Whether this is one model alone, whose report keeps the shape a batch gives each.
@@ -116,9 +120,6 @@ impl SliceCommand {
         }
         if self.all_plates {
             return self.run_every_plate(global, stop);
-        }
-        if let Some(output) = &self.output {
-            self.plate.refuse_writing_over(output, &self.job)?;
         }
         let (report, clean) = self.slice_inputs(global, stop)?;
         if let Some(report) = report {
@@ -164,9 +165,8 @@ impl SliceCommand {
             }
             reports.extend(report);
         }
-        if unsent.is_empty() {
-            watch.held.settle(self.job.strict && !clean)?;
-        }
+        // Kept whatever was not sent: the plates cut from it stand.
+        watch.held.settle(self.job.strict && !clean)?;
         if global.json {
             json::print(&serde_json::json!({ "plates": reports }))?;
         }
@@ -248,6 +248,9 @@ impl SliceCommand {
     ) -> Result<(Option<serde_json::Value>, bool)> {
         let started = Instant::now();
         let output = self.output_asked()?;
+        if let Some(output) = &output {
+            self.plate.refuse_writing_over(output, &self.job)?;
+        }
         let watch = global.watch(stop);
         let plate = &self.plate;
         let mut staged =

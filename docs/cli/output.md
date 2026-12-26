@@ -72,14 +72,17 @@ A file is written beside the one it is for, as `encrust-*.part`, and takes its n
 whole: a run that fails, is stopped, or ends in code 3 under `--strict` leaves what stood
 there as it was. So is
 every other file a run writes, a model, a picture, a recipe or a profile put out by `-o`; a hard link of the old
-file keeps what it held. What `--project-out`, `--recipe-out` and `--parts-loops-out` write takes
-its place last, once the whole run has ended well, or in a `batch` once its model has; none of
-them shares a file with another output. A PNG directory is replaced the same way, and only its `layer_NNNN.png` files
-are; anything else in it stays. No output takes the place of a model, a plate file or a
-sliced file its run reads, but for a `convert` into the file itself, nor of an `.encrust`, which
-only `--project-out` writes, and it writes nothing else. A link is judged by the file it leads to
-as well.
-The report still names every defect
+file keeps what it held. What `--project-out`,
+`--recipe-out` and `--parts-loops-out` write takes its place last, once the whole run has ended
+well, or in a `batch` once its model has; a plate `--send` could not deliver keeps none of them
+back, as the plates cut stand. None of them shares a file with another output, however the two
+are typed. A PNG directory is replaced the same way, and only its `layer_NNNN.png` files are;
+anything else in it stays.
+
+No output takes the place of a file its run reads: a model, a plate file, a sliced file but for a
+`convert` into itself, a profile, a relief picture or the `--edits`. Nor does one take the place
+of an `.encrust`, which only `--project-out` writes, and it writes nothing else. A link is judged
+by the file it leads to as well. The report still names every defect
 `--strict` found. A stack that would cure nothing, its model wholly off the plate, is refused
 with code 1 rather than written, as is one of more than 100 000 layers.
 

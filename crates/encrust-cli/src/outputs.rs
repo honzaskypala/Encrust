@@ -9,25 +9,23 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use core_pipeline::{NewFile, written_through};
 
+use crate::args::JobArgs;
 use crate::stage::describes_a_project;
 
-/// The models, plate files or sliced file a run reads, each past a link.
+/// The files a run reads, each where [`place_of`] finds it.
 #[derive(Default)]
 pub struct FilesRead(HashSet<PathBuf>);
 
 impl FilesRead {
     pub fn of<'a>(files: impl IntoIterator<Item = &'a PathBuf>) -> Self {
-        let found = files
-            .into_iter()
-            .filter_map(|file| file.canonicalize().ok());
-        Self(found.collect())
+        Self(files.into_iter().map(|file| place_of(file)).collect())
     }
 
     /// Refuses `output` where writing it, past a link too, would replace one of these files or
     /// make a project, which only `--project-out` does.
     pub fn refuse_output(&self, output: &Path) -> Result<()> {
         let written = written_through(output);
-        if self.0.contains(&written) {
+        if self.0.contains(&place_of(output)) {
             bail!(
                 "{} is read from by this run; write under another name",
                 output.display()
@@ -44,12 +42,34 @@ impl FilesRead {
     }
 }
 
-/// Refuses `output` where `--parts-loops-out` names `loops` the same file, which one would lose.
-pub fn refuse_twice(output: &Path, loops: Option<&PathBuf>) -> Result<()> {
-    let file = |path: &Path| std::path::absolute(written_through(path)).ok();
-    if loops.is_some_and(|loops| file(loops) == file(output)) {
+/// The file writing to `path` reaches, one name however it was typed: past its links and `..`,
+/// and case folded where macOS and Windows take `Part` and `part` for one file.
+fn place_of(path: &Path) -> PathBuf {
+    let written = written_through(path);
+    let whole = std::path::absolute(&written).unwrap_or(written);
+    let resolved = whole.ancestors().find_map(|dir| {
+        let rest = whole.strip_prefix(dir).ok()?;
+        Some(dir.canonicalize().ok()?.join(rest))
+    });
+    let place = resolved.unwrap_or(whole);
+    if cfg!(any(target_os = "macos", windows)) {
+        return place.to_string_lossy().to_lowercase().into();
+    }
+    place
+}
+
+/// Refuses `output` where `job` writes its loops or its project to the same file, which one of
+/// the two would lose.
+pub fn refuse_twice(output: &Path, job: &JobArgs) -> Result<()> {
+    refuse_same(output, "--parts-loops-out", &job.model.parts_loops_out)?;
+    refuse_same(output, "--project-out", &job.edits.project_out)
+}
+
+/// Refuses `output` where `flag` names `other` the same file.
+pub fn refuse_same(output: &Path, flag: &str, other: &Option<PathBuf>) -> Result<()> {
+    if (other.as_deref()).is_some_and(|other| place_of(other) == place_of(output)) {
         bail!(
-            "{} is written by --parts-loops-out too; write under another name",
+            "{} is written by {flag} too; write under another name",
             output.display()
         );
     }

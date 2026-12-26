@@ -1,7 +1,6 @@
 //! `--edits` carried out through `core-document`'s apply, on a project or on models after their
 //! flags, and `--project-out` writing the plate they leave (ADR 0456, 0458).
 
-use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -19,7 +18,7 @@ use crate::exit::Cancelled;
 use crate::numbers::check_finite;
 use crate::pipeline::Watch;
 use crate::report::ImportReport;
-use crate::stage::{CutReports, Seed};
+use crate::stage::{CutReports, Seed, describes_a_project};
 use crate::steps::{Edited, Key, Steps, edit_bytes};
 
 /// The edits a run makes to a project's plate, and where the plate they leave is written.
@@ -143,12 +142,11 @@ pub(crate) fn imported_model(path: &Path, mesh: Mesh, import: &ImportReport) -> 
 /// `path` where it names a project and leads to no other kind of file, so that a model typed or
 /// linked there is not written over.
 fn project_file(path: PathBuf) -> Result<PathBuf, String> {
-    let is_project = |typed: &OsStr| typed.eq_ignore_ascii_case(EXTENSION);
-    if !path.extension().is_some_and(is_project) {
+    if !describes_a_project(&path) {
         return Err(format!("a project is written to a .{EXTENSION} file"));
     }
     let written = written_through(&path);
-    if !written.extension().is_none_or(is_project) {
+    if written.extension().is_some() && !describes_a_project(&written) {
         return Err(format!("it links to {}, no project", written.display()));
     }
     Ok(path)
