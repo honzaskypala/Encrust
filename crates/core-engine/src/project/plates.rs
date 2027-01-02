@@ -1,9 +1,10 @@
 //! Each plate of a project, and the printer and resin it prints on (ADR 0498).
 
 use core_geometry::{Scalar, Vec3};
+use printer_profiles::Raft;
 use serde::{Deserialize, Serialize};
 
-use super::{Manifest, Project};
+use super::{Manifest, ObjectSupportState, Project};
 
 /// One plate as the project names it: what the plate bar calls it, and the catalogue ids of
 /// the machine it prints on, which the file names but does not carry (ADR 0261).
@@ -59,6 +60,21 @@ impl Project {
             }
         }
     }
+}
+
+/// Splits the `height_mm` a scene stands a model at between its `raft`, noted in `supports`, and the
+/// lift answered: a raft nobody noted would lift it again after the next edit (ADR 0238).
+pub(super) fn lift_over_raft(
+    height_mm: Scalar,
+    raft: &Raft,
+    supports: &mut ObjectSupportState,
+) -> Option<Scalar> {
+    let is_supported = !(supports.points.is_empty() && supports.frozen.is_empty());
+    if raft.enabled && is_supported {
+        supports.raft_lift_mm = raft.thickness_mm;
+    }
+    let lift_mm = height_mm - supports.raft_lift_mm;
+    (lift_mm > 0.0).then_some(lift_mm)
 }
 
 impl Manifest {

@@ -77,6 +77,9 @@ pub fn read_relative(directory: &Path, name: &str) -> Option<Vec<u8>> {
     std::fs::read(relative_file(directory, name)?).ok()
 }
 
+/// Every extension [`loader_for_extension`] knows, lower-case and without the dot.
+pub const MESH_EXTENSIONS: [&str; 3] = ["stl", "obj", "3mf"];
+
 /// Picks a loader by file extension, case-insensitively.
 pub fn loader_for_extension(extension: &str) -> Result<Box<dyn MeshLoader>, MeshIoError> {
     let extension = extension.to_ascii_lowercase();
@@ -135,6 +138,14 @@ mod tests {
     fn extension_lookup_ignores_case() {
         let loader = loader_for_extension("STL").expect("stl is supported");
         assert_eq!(loader.extensions(), &["stl"]);
+    }
+
+    #[test]
+    fn every_extension_listed_has_a_loader() {
+        for extension in MESH_EXTENSIONS {
+            let loader = loader_for_extension(extension).expect("it is listed");
+            assert_eq!(loader.extensions(), [extension]);
+        }
     }
 
     #[test]

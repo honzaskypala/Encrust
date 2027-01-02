@@ -8,7 +8,9 @@ use std::io::Cursor;
 use std::path::Path;
 use std::sync::Arc;
 
-use core_engine::{Baked, Cutting, Model, Plate, QUICK_CHECK_BIN, Run, bake, cut, parts};
+use core_engine::{
+    Baked, Cutting, Model, Plate, QUICK_CHECK_BIN, Run, SupportCount, bake, cut, parts,
+};
 use core_format::ExposurePlan;
 use core_geometry::{Aabb, Mesh, Scalar, Transform, Vec3, signed_volume};
 use core_pipeline::{Observer, PanelOverrides, SlicedFormat};
@@ -106,6 +108,8 @@ fn a_cut_standing_over_the_model_adds_no_layer_to_the_stack() {
         drilled: None,
         supports: Vec::new(),
         raft: None,
+        crowded_mm: Vec::new(),
+        support_count: SupportCount::default(),
     };
 
     let baked = bake(std::slice::from_ref(&model), &Compensation::default())
@@ -205,6 +209,7 @@ fn a_support_tree_standing_in_a_hole_is_left_whole() {
 fn a_raft_standing_in_a_hole_is_drilled_with_its_model() {
     let model = Model {
         raft: Some(in_the_bore()),
+        crowded_mm: Vec::new(),
         ..drilled_slab()
     };
     let baked = bake(&[model], &Compensation::default()).expect("geometry");
@@ -248,6 +253,8 @@ fn a_support_goes_in_where_it_already_stands() {
             Vec3::new(6.0, 6.0, 10.0),
         ))],
         raft: None,
+        crowded_mm: Vec::new(),
+        support_count: SupportCount::default(),
     };
 
     let merged = bake(std::slice::from_ref(&model), &Compensation::default())
@@ -550,6 +557,8 @@ fn lifted_pair(mesh: impl Fn() -> Arc<Mesh>) -> [Model; 2] {
             Vec3::new(pillar_x + 1.0, 2.5, 1.0),
         ))],
         raft: None,
+        crowded_mm: Vec::new(),
+        support_count: SupportCount::default(),
     };
     [lifted(1.0, 1.5), lifted(6.0, 4.5)]
 }

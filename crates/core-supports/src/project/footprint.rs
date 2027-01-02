@@ -1,5 +1,5 @@
 use core_geometry::glam::IVec2;
-use core_geometry::{Buckets, FastSet, Region, Scalar, Vec2, Vec3};
+use core_geometry::{Buckets, FastSet, Region, Scalar, Vec2, Vec3, scattered};
 
 use super::{centre_of, lowest_surface};
 use crate::placed::Placed;
@@ -216,10 +216,7 @@ fn depths(z: &[Scalar], width: i32, height: i32, cell_mm: Scalar) -> Vec<Scalar>
         .collect()
 }
 
-/// A cell's place in a scatter: a hash of its coordinates (the `SplitMix64` finaliser).
+/// A cell's place in a scatter: a hash of its coordinates.
 fn scramble(cell: IVec2) -> u64 {
-    let mut bits = (u64::from(cell.x as u32) << 32) | u64::from(cell.y as u32);
-    bits = (bits ^ (bits >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    bits = (bits ^ (bits >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    bits ^ (bits >> 31)
+    scattered((u64::from(cell.x as u32) << 32) | u64::from(cell.y as u32))
 }

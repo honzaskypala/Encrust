@@ -4,10 +4,12 @@
 
 pub mod access;
 pub mod edges;
+pub mod face;
 pub mod files;
 pub mod keys;
 pub mod memory;
 pub mod opfs;
+pub mod pictures;
 pub mod profiles;
 pub mod ready;
 pub mod thread;

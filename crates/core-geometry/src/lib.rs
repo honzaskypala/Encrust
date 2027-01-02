@@ -51,7 +51,7 @@ pub use cut_surface::{
 };
 pub use directions::sphere_directions;
 pub use faults::{Faults, faults};
-pub use hash::{FastHasher, FastMap, FastSet};
+pub use hash::{FastHasher, FastMap, FastSet, scattered};
 pub use hull::{convex_hull, fitting_turn};
 pub use intersect::{Crossing, PlacedMesh, placed_crossings, self_intersections};
 pub use mend::{MendMethod, MendSettings, Mended, mend};

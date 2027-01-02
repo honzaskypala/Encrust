@@ -8,7 +8,9 @@ mod drains;
 mod drift;
 mod error;
 mod export;
+mod file_cutout;
 mod file_name;
+mod file_picture;
 mod firm;
 #[cfg(test)]
 mod fixtures;
@@ -39,7 +41,11 @@ pub use drains::{
 pub use drift::drift_of;
 pub use error::EngineError;
 pub use export::{ExportedModel, export_models};
+pub use file_cutout::{Cutout, file_cutout};
 pub use file_name::{DEFAULT_TEMPLATE, NameFields, file_stem, unknown_tags};
+pub use file_picture::{
+    FilePictureError, file_picture, is_project, picture_extensions, picture_of,
+};
 pub use firm::{Firmed, Held, firm_up, held_by};
 pub use held::{
     CupVent, Hanging, Unvented, cup_vents, held_by_shape, island_floors, island_holds, lever_holds,
@@ -49,7 +55,7 @@ pub use kept_poses::{KEPT_POSES, KEPT_POSES_ENV, kept_poses_folder, orient_for_p
 pub use memory::{Shortage, layers_within};
 pub use open::{Machine, Opening, object_model, open_plate, open_plate_of, plate_models};
 pub use outputs::{PlateFile, plate_extension, plate_outputs};
-pub use plate::{Model, Plate};
+pub use plate::{Model, Plate, SupportCount};
 pub use prepare::{Hollowing, PREPARE_REPAIR, hollowing, needs_repair};
 pub use run::{QUICK_CHECK_BIN, Run};
 pub use stand::{

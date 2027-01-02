@@ -57,6 +57,45 @@ fn packing(c: &mut Criterion) {
     group.finish();
 }
 
+/// `count` stars 16 to 44 mm across, no two alike in turn.
+fn stars(count: usize) -> Vec<Footprint> {
+    (0..count)
+        .map(|at| {
+            let mesh = star(8.0 + ((at * 7) % 15) as Scalar, 3 + at % 4);
+            Footprint::of(&mesh, Transform::default(), 1.0).expect("a star has a footprint")
+        })
+        .collect()
+}
+
+/// Plates that cannot hold all they are given, so every retry is paid for: what sets the limits
+/// of `arrange/retry.rs`.
+fn too_full(c: &mut Criterion) {
+    let settings = ArrangeSettings::default();
+    let small = cuboid(Vec3::ZERO, Vec3::new(14.0, 11.0, 5.0));
+    let small = Footprint::of(&small, Transform::default(), 1.0).expect("a box has a footprint");
+    let (little, medium, large) = (
+        Vec2::new(153.4, 87.0),
+        Vec2::new(218.9, 122.9),
+        Vec2::new(330.0, 185.0),
+    );
+    let mut group = c.benchmark_group("too full");
+    group.sample_size(10);
+    for (name, footprints, plate_mm) in [
+        ("20 stars", stars(20), little),
+        ("40 stars", stars(40), medium),
+        ("100 stars", stars(100), large),
+        ("200 copies", vec![small; 200], medium),
+    ] {
+        let area = PlateArea::whole(plate_mm);
+        assert!(
+            !arrange(&footprints, area, &settings).left_out.is_empty(),
+            "{name} do not fit"
+        );
+        group.bench_function(name, |b| b.iter(|| arrange(&footprints, area, &settings)));
+    }
+    group.finish();
+}
+
 /// A plug asked for in the middle of four hundred models packed too close to take it.
 fn free_spot(c: &mut Criterion) {
     let settings = ArrangeSettings::default();
@@ -107,5 +146,5 @@ fn copies(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, packing, free_spot, copies);
+criterion_group!(benches, packing, too_full, free_spot, copies);
 criterion_main!(benches);

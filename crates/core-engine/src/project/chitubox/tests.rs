@@ -445,6 +445,19 @@ fn a_pillar_with_no_foot_stands_on_the_raft() {
 }
 
 #[test]
+fn a_raft_has_its_part_of_the_height_a_model_stands_at() {
+    let on = |raft| {
+        let at = |z| Vec3::new(0.0, 0.0, z);
+        let pillar = part(PartKind::Pillar, at(-7.0), at(-9.0), [0.4, 0.4]);
+        let parts = vec![tip(at(-5.0), at(-7.0)), pillar];
+        let object = stood(cube(), 5.0, parts, raft);
+        (object.supports.raft_lift_mm, object.lift_mm)
+    };
+    assert_eq!(on(None), (0.0, Some(5.0)));
+    assert_eq!(on(Some(drawn_raft(RaftKind::Slab, 1.0))), (1.0, Some(4.0)));
+}
+
+#[test]
 fn a_raft_with_less_than_a_slab_is_no_slab() {
     let style = |kind| {
         raft(&Supports {

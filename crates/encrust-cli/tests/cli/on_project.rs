@@ -125,10 +125,81 @@ fn an_edit_that_takes_supports_off_says_so() {
         (marks, stderr(&output).contains("stands on no supports now"))
     };
     assert_eq!(after(&["--cut", "z:12"]), (vec![json!(true); 2], true));
-    assert_eq!(after(&["--repair"]), (vec![json!(true)], true));
+    assert_eq!(after(&["--repair"]), (vec![Value::Null], false));
     assert_eq!(after(&["--rotate", "20,0,0"]), (vec![Value::Null], false));
     let asked = ["--cut", "z:12", "--supports", "medium"];
     assert_eq!(after(&asked), (vec![Value::Null; 2], false));
+}
+
+#[test]
+fn a_shell_dropped_from_a_saved_plate_takes_its_own_supports_alone() {
+    let dir = output_dir("on-project-shell-dropped");
+    let model = write_boxes_stl(
+        "on-project-two-shells",
+        &[
+            ([0.0, 0.0, 0.0], [10.0, 10.0, 10.0]),
+            ([20.0, 0.0, 0.0], [24.0, 4.0, 4.0]),
+        ],
+    );
+    let project = output_file("on-project-two-shells.encrust");
+    let made = ["--supports", "medium", "--lift", "5", "--project-out"];
+    let args = [&[text(&model)], &made[..], &[text(&project)]].concat();
+    let had = contacts(&succeeded(&run(&dir, "estimate", &args)))[0].clone();
+
+    let edits = output_file("on-project-drop-shell.json");
+    let mend = r#"[{"edit": "mend", "object": 1, "drop_shells": [2]}]"#;
+    std::fs::write(&edits, mend).expect("the output folder takes a file");
+    for asked in [["--drop-shells", "2"], ["--edits", text(&edits)]] {
+        let output = run(&dir, "estimate", &[&[text(&project)], &asked[..]].concat());
+        let report = succeeded(&output);
+        let removed = report["models"][0]["supports_removed"].as_u64();
+        let removed = removed.expect("the small shell stood on some");
+        assert_eq!(
+            contacts(&report)[0].as_u64(),
+            had.as_u64().map(|had| had - removed)
+        );
+        assert!(report["models"][0]["supports_dropped"].is_null());
+        assert!(stderr(&output).contains("lost"), "{}", stderr(&output));
+    }
+
+    let grown = [
+        text(&model),
+        "--supports",
+        "medium",
+        "--lift",
+        "5",
+        "--edits",
+    ];
+    let report = succeeded(&run(
+        &dir,
+        "estimate",
+        &[&grown[..], &[text(&edits)]].concat(),
+    ));
+    let removed = report["models"][0]["supports_removed"].as_u64();
+    assert_eq!(
+        contacts(&report)[0].as_u64(),
+        had.as_u64()
+            .zip(removed)
+            .map(|(had, removed)| had - removed),
+        "supports the flags grew are counted after the edits"
+    );
+
+    let then_anew = output_file("on-project-drop-shell-anew.json");
+    let supports = r#"{"edit": "supports", "object": 1, "profile": "medium", "anew": true}"#;
+    let mend = mend.trim_end_matches(']');
+    std::fs::write(&then_anew, format!("{mend}, {supports}]")).expect("writable");
+    for anew in [
+        &["--drop-shells", "2", "--supports", "medium"][..],
+        &["--edits", text(&then_anew)],
+    ] {
+        let output = run(&dir, "estimate", &[&[text(&project)], anew].concat());
+        let report = succeeded(&output);
+        assert!(
+            report["models"][0]["supports_removed"].is_null(),
+            "{anew:?}"
+        );
+        assert!(!stderr(&output).contains("lost"), "{}", stderr(&output));
+    }
 }
 
 #[test]
@@ -146,6 +217,28 @@ fn only_the_supports_placed_by_hand_are_left_on_a_supported_project() {
     let under = middle_under();
     let report = succeeded(&run(&dir, "estimate", &[&args[..], &[&under]].concat()));
     assert_eq!(contacts(&report), [json!(1)], "the forty it had are gone");
+}
+
+#[test]
+fn points_for_supports_on_a_project_with_no_profile_are_refused() {
+    let dir = output_dir("on-project-points-alone");
+    let flags = ["--supports", "medium", "--lift", "5"];
+    let (_, project) = cube_twice("on-project-points-alone", &dir, &flags);
+    let under = middle_under();
+    let merge = format!("{under};45,45,5");
+    for (flag, point) in [
+        ("--support-at", &under),
+        ("--shown-at", &under),
+        ("--merge-supports", &merge),
+    ] {
+        let output = run(&dir, "estimate", &[text(&project), flag, point]);
+        assert!(!output.status.success(), "{flag} was taken silently");
+        assert!(
+            stderr(&output).contains("--supports"),
+            "{}",
+            stderr(&output)
+        );
+    }
 }
 
 /// The middle of the lifted cube's underside on the whole panel.
@@ -174,6 +267,29 @@ fn a_supported_project_stands_anew_on_the_profile_asked() {
 }
 
 #[test]
+fn several_projects_refuse_the_flags_that_shape_models() {
+    let dir = output_dir("on-project-several");
+    let (_, project) = cube_twice("on-project-several", &dir, &[]);
+    let shaping: [&[&str]; 8] = [
+        &["--repair"],
+        &["--drop-shells", "1"],
+        &["--scale", "2"],
+        &["--rotate", "45,0,0"],
+        &["--only", "1"],
+        &["--hollow", "1"],
+        &["--supports", "medium"],
+        &["--support-islands"],
+    ];
+    for flags in shaping {
+        let args = [&[text(&project), text(&project)], flags].concat();
+        let output = run(&dir, "estimate", &args);
+        let said = stderr(&output);
+        assert_eq!(output.status.code(), Some(1), "{flags:?}: {said}");
+        assert!(said.contains("--project-out"), "{flags:?}: {said}");
+    }
+}
+
+#[test]
 fn a_project_no_stack_holds_is_refused_before_it_is_hollowed() {
     let dir = output_dir("on-project-tall");
     let (_, project) = cube_twice("on-project-tall", &dir, &[]);
@@ -182,4 +298,64 @@ fn a_project_no_stack_holds_is_refused_before_it_is_hollowed() {
     assert_eq!(output.status.code(), Some(1));
     let said = stderr(&output);
     assert!(said.contains("100000 layers"), "{said}");
+}
+
+fn standing_and_trunks(report: &Value) -> (Value, Value) {
+    let supports = &report["models"][0]["supports"];
+    (supports["standing"].clone(), supports["trunks"].clone())
+}
+
+#[test]
+fn a_saved_project_counts_its_supports_as_the_run_that_stood_them() {
+    let dir = output_dir("on-project-counted");
+    let model = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-prints/crustling.stl");
+    let project = output_file("on-project-counted.encrust");
+    let save = [text(&model), "--supports", "medium", "--lift", "5"];
+    let save = [&save[..], &["--project-out", text(&project)]].concat();
+    let fresh = succeeded(&run(&dir, "estimate", &save));
+    let stood = standing_and_trunks(&fresh);
+    let read = standing_and_trunks(&succeeded(&run(&dir, "estimate", &[text(&project)])));
+    assert_eq!(read, stood, "as saved");
+
+    let tip = &fresh["models"][0]["supports"]["contacts_at_mm"][0];
+    let tip = format!("{},{},{}", tip[0], tip[1], tip[2]);
+    let drained = output_file("on-project-counted-drained.encrust");
+    let drill = [
+        text(&project),
+        "--hollow",
+        "2",
+        "--drain-at",
+        &tip,
+        "--drain",
+        "3",
+    ];
+    let drill = [&drill[..], &["--project-out", text(&drained)]].concat();
+    succeeded(&run(&dir, "estimate", &drill));
+    let regrown = succeeded(&run(&dir, "estimate", &[text(&drained)]));
+    let mended = [text(&project), "--drop-shells", "2"];
+    let mended = succeeded(&run(&dir, "estimate", &mended));
+    assert!(mended["models"][0]["supports_removed"].is_u64(), "{mended}");
+    for report in [regrown, mended] {
+        let count = |value: Value| value.as_u64().expect("a count");
+        let (standing, trunks) = standing_and_trunks(&report);
+        let (standing, trunks) = (count(standing), count(trunks));
+        assert!(trunks < standing, "trees carry tips together: {report}");
+    }
+}
+
+#[test]
+fn a_mend_after_the_supports_counts_them_as_the_project_written_opens() {
+    let dir = output_dir("on-project-recounted");
+    let model = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-prints/crustling.stl");
+    let edits = output_file("on-project-recounted.json");
+    let mend = r#"[{"edit": "mend", "object": 1, "drop_shells": [2]}]"#;
+    std::fs::write(&edits, mend).expect("the output folder takes a file");
+    let project = output_file("on-project-recounted.encrust");
+    let grown = [text(&model), "--supports", "medium", "--lift", "5"];
+    let mended = ["--edits", text(&edits), "--project-out", text(&project)];
+    let report = succeeded(&run(&dir, "estimate", &[&grown[..], &mended].concat()));
+    assert!(report["models"][0]["supports_removed"].is_u64(), "{report}");
+
+    let opened = succeeded(&run(&dir, "estimate", &[text(&project)]));
+    assert_eq!(standing_and_trunks(&report), standing_and_trunks(&opened));
 }

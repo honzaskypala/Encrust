@@ -3,7 +3,7 @@
 
 use core_geometry::{FastMap, Scalar, Transform, Vec2};
 
-use crate::arrange::{ArrangeSettings, Arranged, Placed, PlateArea};
+use crate::arrange::{ArrangeSettings, Arranged, Placed, PlateArea, largest_first};
 use crate::aside::set_aside;
 use crate::mask::Footprint;
 use crate::occupied::Occupied;
@@ -77,11 +77,9 @@ pub(crate) fn place_within(
         grid.paint(&mut plate, footprint, grid.cell_of(footprint.corner_mm));
     }
 
-    let mut order: Vec<usize> = (0..moving.len()).collect();
-    order.sort_by_key(|index| std::cmp::Reverse(moving[*index].area_cells()));
     let mut arranged = Arranged::default();
     let mut searched = Searched::default();
-    for index in order {
+    for index in largest_first(moving, (0..moving.len()).collect()) {
         let footprint = moving[index];
         let Some((at, offset_mm)) = spot_for(&plate, footprint, &grid, &mut searched) else {
             arranged.left_out.push(index);
@@ -247,12 +245,12 @@ struct Grid {
 
 impl Grid {
     fn over(area: PlateArea, settings: &ArrangeSettings) -> Option<Self> {
-        let cell_mm = settings.cell_mm.max(Scalar::EPSILON);
+        let cell_mm = settings.cell_width_mm();
         let cells = ((area.high_mm - area.low_mm) / cell_mm).floor();
         if cells.cmple(Vec2::ZERO).any() {
             return None;
         }
-        let gap = (settings.clearance_mm / cell_mm).ceil().max(0.0) as isize;
+        let gap = settings.cells_over(settings.clearance_mm).cast_signed();
         let pad = gap + 1;
         let low = (pad as usize, pad as usize);
         let high = (low.0 + cells.x as usize, low.1 + cells.y as usize);
@@ -261,7 +259,7 @@ impl Grid {
             cell_mm,
             size: (high.0 + low.0, high.1 + low.1),
             usable: (low, high),
-            margin: (settings.margin_mm / cell_mm).ceil().max(0.0) as usize,
+            margin: settings.cells_over(settings.margin_mm),
             gap,
         })
     }

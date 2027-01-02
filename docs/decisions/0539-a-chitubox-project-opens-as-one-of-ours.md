@@ -1,4 +1,4 @@
-# 0527. Open a Chitubox project as one of ours, through a reader of its own
+# 0539. Open a Chitubox project as one of ours, through a reader of its own
 
 - **Status:** Accepted
 - **Date:** 2026-12-22

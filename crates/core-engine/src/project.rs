@@ -39,6 +39,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use core_geometry::{Mesh, MeshDiagnostics, Orientation, Region, Scalar, Transform, Vec3};
+use core_pipeline::NewFile;
 use core_supports::{ProjectSettings, SupportPoint, SupportTree};
 use core_volume::{
     Blocker, Cancel, Channel, DrainHole, HoleShape, HollowMode, InfillSettings, PLUG_GAP_MM,
@@ -65,7 +66,7 @@ pub type Beside<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
 const HEAD_BYTES: u64 = 32;
 
 const MANIFEST: &str = "project.json";
-const PREVIEW: &str = "preview.png";
+pub(crate) const PREVIEW: &str = "preview.png";
 
 /// The axis a copy is flipped on, or a cut plane stands on, in the model's own frame:
 /// for a model standing as it was imported, the plate's axis of the same name.
@@ -638,11 +639,18 @@ fn write_until<W: Write + Seek>(
 /// Writes the project to `path`, replacing whatever was there once it is whole on disk, but never a
 /// project of a newer format, whose contents this build would lose, nor a scene of another slicer.
 pub fn save(path: &Path, project: &Project) -> Result<(), ProjectError> {
-    save_until(path, project, Cancel::never())
+    save_aside(path, project, Cancel::never())?
+        .keep()
+        .map_err(ProjectError::Write)
 }
 
-/// The same, given up on once `cancel` is asked, which leaves what stood at `path`.
-pub fn save_until(path: &Path, project: &Project, cancel: Cancel<'_>) -> Result<(), ProjectError> {
+/// The same left aside, for a caller that judges its run before the file takes the place of
+/// what stands at `path`; given up on once `cancel` is asked.
+pub fn save_aside(
+    path: &Path,
+    project: &Project,
+    cancel: Cancel<'_>,
+) -> Result<NewFile, ProjectError> {
     if let Some(written_by) = newer_at(path) {
         return Err(ProjectError::NewerOnDisk {
             path: path.to_owned(),
@@ -651,19 +659,15 @@ pub fn save_until(path: &Path, project: &Project, cancel: Cancel<'_>) -> Result<
     }
     let on_disk = std::fs::File::open(path).and_then(|mut file| head_of(&mut file));
     if on_disk.is_ok_and(|head| scene_lychee::is_scene(&head) || scene_chitubox::is_scene(&head)) {
-        return Err(ProjectError::SceneOnDisk {
-            path: path.to_owned(),
-        });
+        let path = path.to_owned();
+        return Err(ProjectError::SceneOnDisk { path });
     }
-    let mut file = core_pipeline::NewFile::beside(path).map_err(ProjectError::Write)?;
+    let mut file = NewFile::beside(path).map_err(ProjectError::Write)?;
     write_until(file.sink(), project, cancel).map_err(|error| match error {
         ProjectError::Io(source) => ProjectError::Write(source),
         other => other,
     })?;
-    if cancel.asked() {
-        return Err(ProjectError::Cancelled);
-    }
-    file.keep().map_err(ProjectError::Write)
+    Ok(file)
 }
 
 /// The start of `source`, by which a scene of another slicer is told; it is left at its start.
@@ -736,9 +740,8 @@ pub fn read_with<R: Read + Seek>(
 pub fn load(path: &Path) -> Result<Project, ProjectError> {
     let file = std::fs::File::open(path)?;
     let directory = path.parent().unwrap_or(Path::new("."));
-    read_with(std::io::BufReader::new(file), &|name| {
-        core_mesh_io::read_relative(directory, name)
-    })
+    let beside = |name: &str| core_mesh_io::read_relative(directory, name);
+    read_with(std::io::BufReader::new(file), &beside)
 }
 
 /// The files on disk [`load`] may read beside the one at `path`: a scene can only name its models.

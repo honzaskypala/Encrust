@@ -53,7 +53,11 @@ fn a_model_stands_as_far_from_the_middle_of_its_plate_as_in_lychee() {
     assert!(near(bounds.maxs, Vec3::new(55.0, 35.0, 16.0)), "{bounds:?}");
     assert_eq!((object.plate, project.manifest.plates.len()), (1, 2));
     let lift_mm = object.lift_mm.expect("it stands over its raft");
-    assert!((lift_mm - 6.0).abs() < 1e-3, "{lift_mm} mm");
+    let raft_mm = object.supports.raft_lift_mm;
+    assert!(
+        raft_mm > 0.0 && (raft_mm + lift_mm - 6.0).abs() < 1e-3,
+        "{raft_mm} and {lift_mm} mm"
+    );
 }
 
 #[test]

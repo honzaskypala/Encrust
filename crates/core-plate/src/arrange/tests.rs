@@ -367,15 +367,17 @@ fn a_part_square_across_is_still_tried_turned_where_only_that_fits() {
         plate.block(x, y);
     }
     let room = ((30, 30), 0);
-    let (_, turns, at) =
-        fit(&ell, &plate, room, ((0, 0), Packing::Pile)).expect("turned, the L clears the block");
-    assert!(
-        turns,
+    let piling = ways_of(&ell, Packing::Pile.most_quarters());
+    let (way, at) = fit(&piling, &plate, room, ((0, 0), Packing::Pile))
+        .expect("turned, the L clears the block");
+    assert_eq!(
+        way.quarters, 1,
         "the L's upright arm meets the block, its notch turned to it does not"
     );
     assert_eq!(at, (0, 0));
+    let by_rows = ways_of(&ell, Packing::Rows.most_quarters());
     assert!(
-        fit(&ell, &plate, room, ((0, 0), Packing::Rows)).is_none(),
+        fit(&by_rows, &plate, room, ((0, 0), Packing::Rows)).is_none(),
         "rows never turn"
     );
 }

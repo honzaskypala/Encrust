@@ -30,9 +30,10 @@ ready requests prepare a model or a miniature, test a resin's exposure or read a
 `encrust-mcp` gives a desktop chat app, a coding agent or any other MCP client the
 command line as tools, so a language model prepares a model step by step on your
 computer, checks it and writes the file. It asks you for the printer and resin; until you
-say, it works on the standard printer's plate with stock resin numbers, so a cut it made
-there stays where it was once you name yours, and it writes no file before you have named
-both. Each check says where every model stands on the plate. After a cut, each piece is
+say, it works on the standard printer's plate with stock resin numbers, a saved project on the
+printer and resin it names, so a cut it made there stays where it was once you name yours, and
+it writes no file before you have named both. Each check says where every model stands on the
+plate. After a cut, each piece is
 turned and lifted on its own, and supports asked for one piece keep the others'; a point
 given on a plate of pieces goes to the piece it lies at and stays on it, however a later step
 moves or spreads the pieces. Encrust runs as one process for the whole conversation and keeps
@@ -93,7 +94,8 @@ the job to another printer and resin.
 and write nothing if a model has defects), a config file for flags you always use,
 progress bars — the repair's and the orientation search's among them — that turn off when not on a terminal, and Ctrl-C or SIGTERM that stops cleanly and
 removes the half-written file. A run that fails, is stopped or is refused by `--strict` leaves
-the file of the run before as it was. A model wholly off the plate, a name whose extension no
+the file of the run before as it was, and no output takes the place of a saved project or of the
+model the run reads. A model wholly off the plate, a name whose extension no
 format has and a number that is none are refused, with why.
 
 **Choosing a pose:** `--orient-choices` lists the search's best ways to stand a model with
@@ -122,7 +124,8 @@ standing as cut — split it into its parts or cut a part off, before it is slic
 **Placing:** a model opened from a file lands as the window opens it, in the middle of the
 plate or on the free room nearest. Mirror a model, move it by a distance, lift it off the plate,
 print copies of it, a mirrored copy or a grid of copies as the window lays them, and lay several
-saved projects on one plate, spread apart by `--arrange`.
+saved projects on one plate, spread apart by `--arrange`; flags that shape their models wait until
+`--project-out` has written them to one project.
 
 **Objects by id:** `encrust inspect plate.encrust` lists every object of a saved plate by its
 id, and every report names each model's id. Flags shape every object of the plate — both
@@ -153,7 +156,8 @@ spot of the plate, as the window's do; a run whose plugs find none stops rather 
 
 **By hand:** stand a support under the surface nearest a point with `--support-at`, alone with
 `--support-only-at`; paint the side meant to be seen round a point with `--shown-at`, so the
-supports there stand sparser and lighter.
+supports there stand sparser and lighter. Each needs a support profile named beside it, on a
+saved project as on a model; without one the run is refused.
 
 **You cannot** (from the command line or a chat client): paint supports or where a relief
 goes, block an area from supports, move or delete one support, take the pieces of a cut or a

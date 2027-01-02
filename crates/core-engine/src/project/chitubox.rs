@@ -1,4 +1,4 @@
-//! A Chitubox project taken as one of Encrust's (ADR 0527); what is read, and in what space, is
+//! A Chitubox project taken as one of Encrust's (ADR 0539); what is read, and in what space, is
 //! in `docs/formats/chitubox.md`.
 
 mod feet;
@@ -20,6 +20,7 @@ use scene_chitubox::{Model, PartKind, RaftKind, Supports};
 
 use self::groups::Groups;
 use self::trees::Standing;
+use super::plates::lift_over_raft;
 use super::{
     Manifest, ModelMeshes, ObjectHollowState, ObjectId, ObjectState, ObjectSupportState,
     PlateEntry, Project, ProjectError, Summary, assign_ids,
@@ -54,8 +55,8 @@ struct Body {
     source: Arc<Mesh>,
     summary: Summary,
     transform: Transform,
-    /// How high the model stands, without which one turned later would be set on the plate, mm.
-    lift_mm: Option<Scalar>,
+    /// How high the model stands over the plate, mm.
+    height_mm: Scalar,
     raft: Raft,
     standing: Standing,
 }
@@ -88,7 +89,7 @@ impl Body {
             source: Arc::new(welded.mesh),
             summary,
             transform: Transform::from_translation(model.position.extend(-plate_z)),
-            lift_mm: (model.lift_mm > 0.0).then_some(model.lift_mm),
+            height_mm: model.lift_mm,
             raft,
         }
     }
@@ -103,6 +104,13 @@ impl Body {
             braces_left_out = braces,
             "read from a Chitubox project"
         );
+        let mut supports = ObjectSupportState {
+            points,
+            frozen: trees,
+            ..ObjectSupportState::default()
+        };
+        // Without a lift of its own a model turned or sized later would be stood on the plate.
+        let lift_mm = lift_over_raft(self.height_mm, &self.raft, &mut supports);
         let state = ObjectState {
             id: ObjectId::UNSET,
             name: self.name,
@@ -111,11 +119,7 @@ impl Body {
             transform: self.transform,
             visible: true,
             summary: self.summary,
-            supports: ObjectSupportState {
-                points,
-                frozen: trees,
-                ..ObjectSupportState::default()
-            },
+            supports,
             hollow: ObjectHollowState::default(),
             own_hollow: None,
             own_drain: None,
@@ -125,7 +129,7 @@ impl Body {
             plugs_laid: None,
             relief_painted: Region::default(),
             shown_painted: Region::default(),
-            lift_mm: self.lift_mm,
+            lift_mm,
         };
         let meshes = ModelMeshes {
             source: self.source,

@@ -124,6 +124,21 @@ fn a_lychee_scene_opens_unsaved_so_that_saving_never_writes_over_it() {
     assert!(is_dirty(&window), "closing has to ask first");
 }
 
+/// BUG: the raft the cube came on was taken for a new one, which lifted it again.
+#[test]
+fn a_scene_on_a_raft_stays_as_high_as_it_came() {
+    let mut parts = Parts::of(Doc::default(), Tool::Supports);
+    let mut window = parts.window();
+    crate::app::open_by_what_it_is(&mut window, lychee_scene());
+    finish_reading(&mut window);
+    let height_mm = |window: &Window| window.doc.scene.objects()[0].transform.translation.z;
+    let came_mm = height_mm(&window);
+
+    (window.tools.supports).settle_on_raft(&mut window.doc.scene);
+
+    assert_eq!(height_mm(&window), came_mm);
+}
+
 #[test]
 fn a_chitubox_project_opens_unsaved_about_the_middle_of_the_plate_in_hand() {
     let mut parts = Parts::of(Doc::default(), Tool::Supports);

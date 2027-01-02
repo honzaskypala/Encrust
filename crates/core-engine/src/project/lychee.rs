@@ -1,4 +1,4 @@
-//! A Lychee Slicer scene taken as a project (ADR 0526); what is read, and in what space, is in
+//! A Lychee Slicer scene taken as a project (ADR 0538); what is read, and in what space, is in
 //! `docs/formats/lychee.md`.
 
 mod blockers;
@@ -24,6 +24,7 @@ use self::cuts::cut;
 use self::drains::drains;
 use self::groups::Groups;
 use self::trees::{Stood, stand};
+use super::plates::lift_over_raft;
 use super::{
     Beside, BuiltCavity, HollowState, Manifest, ModelMeshes, ObjectHollowState, ObjectId,
     ObjectState, ObjectSupportState, PlateEntry, Project, ProjectError, assign_ids,
@@ -112,8 +113,13 @@ fn object(
     );
 
     // Without a lift of its own a model turned or sized later would be stood on the plate.
-    let lift_mm = (placed_aabb(&body.source, transform).map(|bounds| bounds.mins.z))
-        .filter(|lift_mm| *lift_mm > 0.0);
+    let height_mm = placed_aabb(&body.source, transform).map_or(0.0, |bounds| bounds.mins.z);
+    let mut supports = ObjectSupportState {
+        points,
+        frozen: trees,
+        ..ObjectSupportState::default()
+    };
+    let lift_mm = lift_over_raft(height_mm, &raft, &mut supports);
     let state = ObjectState {
         id: ObjectId::UNSET,
         name: model.name.clone(),
@@ -122,11 +128,7 @@ fn object(
         transform,
         visible: model.visible,
         summary: body.summary.clone(),
-        supports: ObjectSupportState {
-            points,
-            frozen: trees,
-            ..ObjectSupportState::default()
-        },
+        supports,
         hollow: ObjectHollowState {
             blockers: blockers(model, transform),
             drains: drains(&model.holes, &body.source, transform),

@@ -2,11 +2,25 @@
 
 use crate::app::SlicerApp;
 
-/// Opens the window, with `initial_model` loaded onto the plate if one was named.
+/// What the window calls itself to the system, which finds its icon in the Linux desktop entry
+/// by it: `StartupWMClass` there is this word.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn run(initial_model: Option<&std::path::Path>) -> anyhow::Result<()> {
+pub const APP_NAME: &str = "Encrust";
+
+/// Opens the window with `files` in it, or hands them to the window already open.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn run(files: Vec<std::path::PathBuf>) -> anyhow::Result<()> {
+    // macOS hands files to the running copy itself, and starts a second only when told to.
+    let turn = if cfg!(target_os = "macos") || files.is_empty() {
+        None
+    } else {
+        match crate::link::hand_over(&files) {
+            crate::link::Handing::Taken => return Ok(()),
+            crate::link::Handing::Open(turn) => Some(turn),
+        }
+    };
     let mut options = eframe::NativeOptions {
-        viewport: viewport()?,
+        viewport: viewport(crate::prefs::load().window_size())?,
         renderer: eframe::Renderer::Wgpu,
         // The viewport draws into its own depth and stencil planes and egui needs none,
         // but the copy into egui's pass must agree with it on samples. See `crate::render::target`.
@@ -19,16 +33,20 @@ pub fn run(initial_model: Option<&std::path::Path>) -> anyhow::Result<()> {
     crate::system_open::listen();
 
     eframe::run_native(
-        "Encrust",
+        APP_NAME,
         options,
         Box::new(move |cc| {
+            #[cfg(unix)]
+            crate::handed::wake(&cc.egui_ctx);
             #[cfg(target_os = "macos")]
             {
-                crate::system_open::wake(&cc.egui_ctx);
                 crate::app_menu::claim(&cc.egui_ctx);
                 crate::quit::listen();
             }
-            Ok(Box::new(SlicerApp::new(cc, initial_model)))
+            let app = SlicerApp::new(cc, files);
+            // It listens by now, so copies started beside this one hand it their files.
+            drop(turn);
+            Ok(Box::new(app))
         }),
     )
     .map_err(|e| anyhow::anyhow!("cannot start the window: {e}"))
@@ -46,6 +64,7 @@ pub async fn run_web(
     crate::web::thread::init(bindings);
     crate::web::access::init();
     crate::web::files::sweep_to_send();
+    crate::web::pictures::sweep();
     crate::web::keys::keep_from_browser()?;
     let mut options = eframe::WebOptions::default();
     crate::render::ask_for_timestamps(&mut options.wgpu_options);
@@ -55,7 +74,7 @@ pub async fn run_web(
         .start(
             canvas,
             options,
-            Box::new(|cc| Ok(Box::new(SlicerApp::new(cc, None)))),
+            Box::new(|cc| Ok(Box::new(SlicerApp::new(cc, Vec::new())))),
         )
         .await
 }
@@ -77,15 +96,19 @@ const ICON: &[u8] = include_bytes!(concat!(
 /// The top bar is the window's own title bar: macOS keeps its buttons over a
 /// full-size content view, every other platform draws none. See `docs/decisions/0104`.
 #[cfg(not(target_arch = "wasm32"))]
-fn viewport() -> anyhow::Result<egui::ViewportBuilder> {
+fn viewport(left: Option<crate::prefs::WindowSize>) -> anyhow::Result<egui::ViewportBuilder> {
     use anyhow::Context as _;
     let viewport = egui::ViewportBuilder::default()
-        .with_inner_size([1280.0, 800.0])
+        .with_inner_size(crate::prefs::WindowSize::FIRST)
         .with_min_inner_size([
             crate::ui::theme::WINDOW_MIN_W,
             crate::ui::theme::WINDOW_MIN_H,
         ])
         .with_icon(icon().context("the window icon")?);
+    let viewport = match left {
+        Some(size) => size.open(viewport),
+        None => viewport,
+    };
     Ok(if cfg!(target_os = "macos") {
         viewport
             .with_fullsize_content_view(true)

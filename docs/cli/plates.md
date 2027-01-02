@@ -11,8 +11,9 @@ warning and `turned_to_fit_deg` in the report; one a flag scales, rotates or ori
 and with no printer named nothing is. `--arrange` spreads them over the usable plate last, the
 standard printer's where none is named, once each stands on its supports, biggest first with
 their supports' footprint, into as small a pile as it finds, a quarter turn about the vertical
-where that packs tighter, and turns one longer than the plate by the least that fits it (ADR
-0418, 0458, 0488); one that finds no room is warned of and stands past the plate's right edge,
+where that packs tighter, other orders and turns tried before one is left out, and turns one
+longer than the plate by the least that fits it (ADR 0418, 0458, 0488, 0526);
+one that finds no room is warned of and stands past the plate's right edge,
 clear of the rest. `--rotate` and `--scale` turn and size a model about its centre of mass and
 stand it on the plate, as the window's Position panel does; `--mirror x|y|z` mirrors it where
 its middle stays, `--move X,Y,Z` moves it by that much once placed. As the window's Duplicate,
@@ -27,14 +28,21 @@ encrust slice a.stl b.stl c.stl \
   --printer elegoo-mars-4-ultra --resin my-grey --arrange --supports light -o plate.goo
 ```
 
-Several projects (`.encrust`), each the plate it was left on, are laid on one plate, the first's
-printer, resin and settings kept, and `--arrange` spreads them over the plate of `--printer` or
-else the first's printer; `--project-out` writes the plate they make (ADR 0459):
+Several projects (`.encrust`), each the plate it was left on, said aloud where its other plates
+hold models, are laid on one plate, the first's printer, resin and settings kept where no flag
+names others, and `--arrange` spreads them over the plate of `--printer` or else the first's
+printer; `--project-out` writes the plate they make, on the printer and resin named by id as for
+one project below, a file's not kept (ADR 0459):
 
 ```sh
 encrust slice bust.encrust base.encrust --printer elegoo-mars-4-ultra --resin my-grey \
   --arrange -o both.goo
 ```
+
+A flag that shapes models (`--scale`, `--repair`, `--hollow`, `--supports`, `--only`, Check's
+answers and the like) is refused for several projects: write them to one with `--project-out`
+first, then give it on that project. `render` and `export` keep `--only`, which picks the objects
+of the plate laid together to draw or write.
 
 A plate file says the same per model. Paths are relative to it, every key is optional but
 `path`, and a key it does not know is an error:
@@ -95,7 +103,8 @@ in the window's Send plates.
 `estimate --all-plates` checks the same plates, each on its own printer and resin, one
 report a plate under `plates` with its `printer` and `resin`.
 Several projects given to `--all-plates` are laid a plate to each printer and resin their
-saved plates name, the projects on one machine sharing its plate, spread over it with
+saved plates name, each the plate it was left on as above, the projects on one machine sharing
+its plate, spread over it with
 `--arrange`; a `--printer` for the run is refused. As in the window, nothing is cut unless every
 plate's printer answers and is not printing. An upload that fails then does not stop the others: each report carries `sent`
 (`printer`, `file`, `started`, or `error`), and the run names the plates left and exits 1:
@@ -115,7 +124,7 @@ encrust estimate plate.encrust --plate 2 --machine-on-every-plate --project-out 
 
 A Lychee scene (`.lys`, or a `.lyt` with its models' files where it says or beside it) or a Chitubox
 project (`.chitubox`, `.ctp`) is taken wherever a project is, and prints about the middle of the plate
-of the printer you name (ADR 0526, 0527); `inspect` needs no printer and counts from the middle.
+of the printer you name (ADR 0538, 0539); `inspect` needs no printer and counts from the middle.
 `--project-out` keeps it as a project and is refused over the file itself:
 
 ```sh
@@ -132,8 +141,11 @@ profile it was built to as your catalogue saves it now, the numbers changed on i
 as the window's **Update to the saved profile** does (ADR 0468). `--supports` and
 `--support-profile` stand the objects they shape anew on the profile named, in place of the
 supports saved, as on a model; an object
-left out keeps the supports it had. An edit that takes supports off — a cut, a label, a repair —
-is said in a warning and as `supports_dropped` on the model it left bare:
+left out keeps the supports it had. A repair or a mend keeps the supports whose surface is still
+there and says in a warning, and as `supports_removed` on the model, how many it removed, and as
+`supports_regrown` how many shaped by hand it grew again (ADR 0529); supports stood anew after it
+leave nothing to say. An edit that leaves a model bare — a cut, a label — is said in a warning and
+as `supports_dropped` on it:
 
 ```sh
 encrust slice plate.encrust --update-profiles -o plate.goo
@@ -180,7 +192,9 @@ is named; `repair` (`method`: `"wrap"`, `"deep"` or `{"mend": "repair"}`, also `
 `close-small-holes` and `turn`) repairs the object's mesh as the window's Repair tool does, and `mend`
 (`flip_faces`, `drop_faces` from 0, `drop_shells` from 1, `bridge`, pairs of open edges as
 `[[a, b], [c, d]]`, all optional) does what `--flip-faces`, `--drop-faces`, `--drop-shells` and
-`--bridge` do; both drop the object's supports and cavity, and keep its plugs; `relief` (`object`,
+`--bridge` do, what is left of the object numbered anew for the edits after, and the object left
+where it stands unless it loses its every support, when it comes down by its raft; both drop the
+object's cavity and the supports that lose their surface, and keep its plugs; `relief` (`object`,
 `depth_mm`, `image`, a picture file, and optional `tile_mm` (12), `angle_deg`, `invert`, `symmetric`,
 `smoothing_px`, `hold_bottom_deg`, `hold_top_deg` and `precision` (0.5)) presses the picture tiled
 into the object as `--relief-image` does, only into its painted faces where any are, and drops

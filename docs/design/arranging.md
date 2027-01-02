@@ -1,7 +1,7 @@
 # Arranging
 
 How models are packed over the plate and placed on free room: footprints, the pile score,
-and the nearest free place. Why: ADR 0088, 0256, 0418, 0488.
+and the nearest free place. Why: ADR 0088, 0256, 0418, 0488, 0526.
 
 Footprints are bitmaps, not polygons: one bit a cell of `cell_mm` (1 mm), packed into
 64-bit words a row, so testing a part against the plate is an `and` of a few words a row.
@@ -24,6 +24,15 @@ edge. A plate whose models all stand clear on it is kept as it stands rather tha
 packing that leaves some out. The pile is moved to the middle of the plate once at the end:
 packing from the middle splits the free space in two and loses a plate of three models to one.
 Why bitmaps rather than no-fit polygons: `docs/decisions/0088`; the score and the turn: 0488.
+
+Where models are still left out, the pile is packed again flush with the edge, in all four
+quarter turns and in other orders. Order 0 is largest first. In each later one the next model is
+the first of those left, but for a few skipped: a hash of the try and the step is read four bits
+at a time, each skipping one more with odds 11/16, so orders stay near largest first and never
+change from run to run. Orders alike but for models of one shape are tried once. A try costs
+about models times plate cells, so the tries are 8 million over that, 64 at most. Each ranks by
+how many it leaves out, then by its number, and stops once its rank cannot win; the best replaces
+the first packing only if it leaves fewer out. A model no empty plate holds takes no part.
 
 `place` stands a few models among others that stay: one clear where it stands stays, any other
 goes to the free cell nearest where it stands brought inside the area, searched ring by ring

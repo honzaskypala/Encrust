@@ -4,10 +4,12 @@
 //! Preview divides the model from the mask, what each panel was switched to, and the keys
 //! the user chose.
 
+mod salvage;
+mod stored;
+mod window_size;
+
 use std::collections::BTreeMap;
 use std::net::IpAddr;
-#[cfg(not(target_arch = "wasm32"))]
-use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
@@ -36,6 +38,8 @@ use crate::ui::kept::Kept;
 use crate::ui::theme;
 use crate::updates::UpdatePrefs;
 use crate::workspace::ViewOptions;
+
+pub use window_size::WindowSize;
 
 /// The choices carried from one run to the next, beside the user's profile directory.
 ///
@@ -92,6 +96,9 @@ pub struct Preferences {
     /// The keys the user put in place of the table's, by action.
     #[serde(default)]
     keys: Keymap,
+    /// The size the window was left at, where it is to be remembered.
+    #[serde(default)]
+    window: Option<WindowSize>,
 }
 
 /// What each tool's panel was switched to that is neither a value of the tool nor undone,
@@ -162,6 +169,8 @@ pub struct General {
     pub language: Option<Language>,
     /// Whether nothing in the window animates.
     pub reduce_motion: bool,
+    /// Whether the start page is decorated in its season, with snow and lights.
+    pub decorations: bool,
     /// Whether the window is light, dark, or follows the system.
     pub appearance: Appearance,
     /// Whether an unsaved plate is copied aside, to be restored after a run that did not close.
@@ -170,6 +179,8 @@ pub struct General {
     pub interface_scale_percent: u16,
     /// Whether each revision an agent keeps is run on the plate as it comes (ADR 0462).
     pub follow_agents: bool,
+    /// Whether the window opens at the size it was left.
+    pub remember_window_size: bool,
 }
 
 /// The palette the user asked for. `System` follows the platform's own setting as it
@@ -203,10 +214,12 @@ impl Default for General {
             file_name: core_engine::DEFAULT_TEMPLATE.to_owned(),
             language: None,
             reduce_motion: false,
+            decorations: true,
             appearance: Appearance::System,
             autosave: true,
             interface_scale_percent: crate::interface_scale::SYSTEM_PERCENT,
             follow_agents: false,
+            remember_window_size: false,
         }
     }
 }
@@ -236,6 +249,7 @@ impl Preferences {
             modes: Modes::of(tools, Axes::default()),
             kept: Kept::default(),
             keys: Keymap::default(),
+            window: None,
         }
     }
 
@@ -385,57 +399,22 @@ impl Preferences {
     /// asked for has failed, and the window has no room to say it.
     pub fn save(&self) {
         if let Ok(text) = serde_json::to_string_pretty(self) {
-            store(&text);
+            stored::write(&text);
         }
     }
 }
 
-/// What was remembered, or nothing at all when the file is missing or unreadable.
+/// What was remembered, or nothing at all when there is no file. Of a file this build cannot
+/// read whole a copy is kept, since the next save writes over it.
 pub fn load() -> Preferences {
-    let Some(text) = stored() else {
+    let Some(text) = stored::text() else {
         return Preferences::default();
     };
-    serde_json::from_str(&text).unwrap_or_default()
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn store(text: &str) {
-    let Some(path) = file() else {
-        return;
-    };
-    let Some(dir) = path.parent() else {
-        return;
-    };
-    if std::fs::create_dir_all(dir).is_ok() {
-        let _ = std::fs::write(path, text);
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn stored() -> Option<String> {
-    file().and_then(|path| std::fs::read_to_string(path).ok())
-}
-
-/// The page's own storage, where a browser keeps what a desktop keeps in a file.
-#[cfg(target_arch = "wasm32")]
-const KEY: &str = "encrust.preferences";
-
-#[cfg(target_arch = "wasm32")]
-fn store(text: &str) {
-    crate::web::remember(KEY, text);
-}
-
-#[cfg(target_arch = "wasm32")]
-fn stored() -> Option<String> {
-    crate::web::remembered(KEY)
-}
-
-/// Beside the user's profile directory, because both are this application's own settings
-/// and a user moving one expects the other to follow.
-#[cfg(not(target_arch = "wasm32"))]
-fn file() -> Option<PathBuf> {
-    let dir = printer_profiles::user_dir()?;
-    Some(dir.with_file_name("preferences.json"))
+    serde_json::from_str(&text).unwrap_or_else(|error| {
+        tracing::warn!(%error, "the preferences do not read whole; keeping a copy");
+        stored::set_aside();
+        salvage::salvaged(&text)
+    })
 }
 
 #[cfg(test)]
